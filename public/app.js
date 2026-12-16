@@ -80,8 +80,13 @@
     ytPlayer: null,
     pendingYtVideoId: null,
     ytReadyWatchdog: null,
+    bufferingWatchdog: null,
     autoplayCheckTimer: null,
-    tvHudTimer: null
+    tvHudTimer: null,
+    lastAppliedVolume: null,
+    lastAppliedMuted: null,
+    lastAppliedRate: null,
+    lastTvHudSongUid: null
   };
 
   // ---------- DOM Elements ----------
@@ -215,8 +220,15 @@
     }
   }
 
-  // ---------- Socket.IO Real-Time Connection ----------
-  const socket = io();
+  // ---------- Socket.IO Real-Time Connection (Resilient Auto-Reconnect + Keep-Alive) ----------
+  const socket = io({
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+    timeout: 15000,
+    transports: ['websocket', 'polling']
+  });
 
   function joinCurrentRoom() {
     localStorage.setItem('karaoke_room', state.roomCode);
@@ -230,11 +242,23 @@
     refreshQrCodes();
   }
 
+  function ensureConnected() {
+    if (!socket.connected) {
+      try { socket.connect(); } catch {}
+    } else {
+      socket.emit('room:join', {
+        roomCode: state.roomCode,
+        deviceName: state.deviceName,
+        role: state.mode
+      });
+    }
+  }
+
   function updateConnectionBadge(connected) {
     const devCount = state.room.devices?.length || 1;
     el.connectionBadge.textContent = connected
       ? `Phòng: ${state.roomCode} • ${devCount} thiết bị`
-      : `Phòng: ${state.roomCode} • Đang kết nối lại...`;
+      : `Phòng: ${state.roomCode} • Đang tự kết nối lại...`;
     el.tvQrRoomCode.textContent = state.roomCode;
   }
 
@@ -245,6 +269,31 @@
   socket.on('disconnect', () => {
     updateConnectionBadge(false);
   });
+
+  socket.on('connect_error', () => {
+    updateConnectionBadge(false);
+  });
+
+  // Instant self-healing when Yuho/iPad wakes up from screen sleep or Wi-Fi reconnects
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      ensureConnected();
+    }
+  });
+  window.addEventListener('online', ensureConnected);
+  window.addEventListener('pageshow', ensureConnected);
+
+  // Periodic health watchdog: never stay disconnected even after prolonged idle
+  setInterval(() => {
+    if (!socket.connected) {
+      try { socket.connect(); } catch {}
+    }
+  }, 20000);
+
+  // Keep Render free server awake while TV or Yuho app stays open (every 4 minutes)
+  setInterval(() => {
+    fetch('/api/ping', { cache: 'no-store' }).catch(() => {});
+  }, 4 * 60 * 1000);
 
   socket.on('room:state', (roomState) => {
     state.room = roomState;
@@ -353,6 +402,9 @@
     state.ytPlayer = null;
     state.ytPlayerReady = false;
     state.ytInitialVideoId = null;
+    state.lastAppliedVolume = null;
+    state.lastAppliedMuted = null;
+    state.lastAppliedRate = null;
     el.ytPlayerContainer.innerHTML = '<div id="ytPlayerMount"></div>';
   }
 
@@ -454,7 +506,7 @@
             ev.target.playVideo();
           }
 
-          applyVolumeAndRate();
+          applyVolumeAndRate(true);
           scheduleAutoplayCheck();
         },
         onStateChange: (ev) => {
@@ -464,11 +516,28 @@
             el.unlockOverlay.classList.add('hidden');
             el.errorOverlay.classList.add('hidden');
             clearTimeout(state.autoplayCheckTimer);
+            clearTimeout(state.bufferingWatchdog);
             wakeTvHud();
+          } else if (ev.data === YTState.BUFFERING) {
+            // If Wi-Fi hiccups and YouTube gets stuck buffering > 12s, gently nudge playback
+            clearTimeout(state.bufferingWatchdog);
+            state.bufferingWatchdog = setTimeout(() => {
+              if (!isPlayerMode() || !state.room.playback?.isPlaying || !state.ytPlayer) return;
+              try {
+                if (state.ytPlayer.getPlayerState?.() === YTState.BUFFERING) {
+                  const pos = state.ytPlayer.getCurrentTime?.() || 0;
+                  state.ytPlayer.seekTo(pos + 0.5, true);
+                  state.ytPlayer.playVideo();
+                }
+              } catch {}
+            }, 12000);
           } else if (ev.data === YTState.ENDED) {
+            clearTimeout(state.bufferingWatchdog);
             if (isPlayerMode() && state.room.currentSong) {
               socket.emit('player:ended', { uid: state.room.currentSong.uid });
             }
+          } else {
+            clearTimeout(state.bufferingWatchdog);
           }
         },
         onError: (ev) => {
@@ -529,12 +598,12 @@
       if (!isPlayerMode() || !state.room.currentSong || !state.room.playback?.isPlaying) return;
       if (state.room.currentSong.source === 'youtube' && state.ytPlayer?.getPlayerState) {
         const st = state.ytPlayer.getPlayerState();
-        // -1 unstarted, 5 cued, 2 paused when expecting play
-        if (st === -1 || st === 5 || st === 2) {
+        // Only prompt tap-to-unmute if truly blocked (-1 unstarted / 5 cued), never while buffering (3)
+        if (st === -1 || st === 5) {
           el.unlockOverlay.classList.remove('hidden');
         }
       }
-    }, 1800);
+    }, 4500);
   }
 
   function loadSongIntoPlayer(song) {
@@ -581,17 +650,24 @@
     return song.mediaType === 'audio' ? el.localAudioPlayer : el.localVideoPlayer;
   }
 
-  function applyVolumeAndRate() {
+  function applyVolumeAndRate(force = false) {
     const { volume = 85, isMuted = false, playbackRate = 1 } = state.room.playback || {};
     const volFraction = isMuted ? 0 : volume / 100;
 
-    if (state.ytPlayer && typeof state.ytPlayer.setVolume === 'function') {
+    if (state.ytPlayer && state.ytPlayerReady && typeof state.ytPlayer.setVolume === 'function') {
       try {
-        state.ytPlayer.setVolume(volume);
-        if (isMuted) state.ytPlayer.mute();
-        else state.ytPlayer.unMute();
-        if (typeof state.ytPlayer.setPlaybackRate === 'function') {
+        if (force || state.lastAppliedVolume !== volume) {
+          state.ytPlayer.setVolume(volume);
+          state.lastAppliedVolume = volume;
+        }
+        if (force || state.lastAppliedMuted !== isMuted) {
+          if (isMuted) state.ytPlayer.mute();
+          else state.ytPlayer.unMute();
+          state.lastAppliedMuted = isMuted;
+        }
+        if ((force || state.lastAppliedRate !== playbackRate) && typeof state.ytPlayer.setPlaybackRate === 'function') {
           state.ytPlayer.setPlaybackRate(playbackRate);
+          state.lastAppliedRate = playbackRate;
         }
       } catch {}
     }
@@ -736,25 +812,39 @@
     // Now Playing
     document.body.classList.toggle('tv-playing', Boolean(currentSong));
     if (currentSong) {
-      if (state.mode === 'tv') wakeTvHud();
+      if (state.mode === 'tv' && state.lastTvHudSongUid !== currentSong.uid) {
+        state.lastTvHudSongUid = currentSong.uid;
+        wakeTvHud();
+      }
+      el.tvNowTitle.textContent = currentSong.title;
+    } else {
+      state.lastTvHudSongUid = null;
+      el.tvNowTitle.textContent = 'Chưa chọn bài hát';
+    }
+
+    // TV Next Up
+    el.tvNextTitle.textContent = queue.length > 0 ? queue[0].title : 'Chưa có bài kế tiếp';
+
+    // In TV mode, skip updating hidden queue/control DOM to save TV CPU & prevent video stutter!
+    if (state.mode === 'tv') {
+      syncPlayerWithRoom(false);
+      return;
+    }
+
+    if (currentSong) {
       el.nowTitle.textContent = currentSong.title;
       el.nowSub.textContent = currentSong.artist || 'Karaoke Gia Đình';
       el.nowSourceBadge.hidden = false;
       el.nowSourceBadge.textContent = currentSong.source === 'local' ? '💾 Offline' : '▶ YouTube';
       el.nowSingerBadge.hidden = false;
       el.nowSingerBadge.textContent = `🎤 ${currentSong.addedBy || 'Gia đình'}`;
-      el.tvNowTitle.textContent = currentSong.title;
     } else {
       el.nowTitle.textContent = 'Chưa có bài hát nào đang phát';
       el.nowSub.textContent = 'Hãy tìm và chọn bài hát yêu thích của gia đình';
       el.nowSourceBadge.hidden = true;
       el.nowSingerBadge.hidden = true;
-      el.tvNowTitle.textContent = 'Chưa chọn bài hát';
       updateProgressUI(0, 0);
     }
-
-    // TV Next Up
-    el.tvNextTitle.textContent = queue.length > 0 ? queue[0].title : 'Chưa có bài kế tiếp';
 
     // Transport Controls
     el.playPauseIcon.textContent = playback.isPlaying ? '⏸️' : '▶️';

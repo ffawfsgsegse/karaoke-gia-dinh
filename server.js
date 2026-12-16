@@ -317,8 +317,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  pingInterval: 20000,
-  pingTimeout: 45000
+  pingInterval: 10000,
+  pingTimeout: 15000
 });
 
 app.use(cors());
@@ -346,6 +346,12 @@ const upload = multer({
     if (ALL_MEDIA_EXTS.has(ext)) cb(null, true);
     else cb(new Error('Chỉ hỗ trợ định dạng video/nhạc (.mp4, .webm, .mkv, .mov, .mp3, .m4a, .wav)'));
   }
+});
+
+// Lightweight keep-alive & health endpoint (keeps Render awake while TV/Yuho are open)
+app.get('/api/ping', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, ts: Date.now() });
 });
 
 // ---------- REST API Routes ----------
