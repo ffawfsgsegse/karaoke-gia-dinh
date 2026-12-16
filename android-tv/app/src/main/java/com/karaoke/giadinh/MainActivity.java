@@ -2,11 +2,16 @@ package com.karaoke.giadinh;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -175,6 +180,45 @@ public class MainActivity extends Activity {
         rootLayout.addView(splashOverlay);
 
         webView.loadUrl(KARAOKE_TV_URL);
+        maybePromptAutoStartPermission();
+    }
+
+    private void maybePromptAutoStartPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        if (Settings.canDrawOverlays(this)) return;
+        SharedPreferences prefs = getSharedPreferences("karaoke_tv_prefs", MODE_PRIVATE);
+        if (prefs.getBoolean("asked_overlay_perm", false)) return;
+        prefs.edit().putBoolean("asked_overlay_perm", true).apply();
+
+        handler.postDelayed(() -> {
+            if (isFinishing()) return;
+            try {
+                new AlertDialog.Builder(this)
+                        .setTitle("Tự mở Karaoke khi bật TV")
+                        .setMessage("Để TV tự động mở Karaoke Gia Đình mỗi lần khởi động TV, bạn hãy bấm 'Cho phép' rồi bật công tắc cho Karaoke Gia Đình (chỉ làm 1 lần).")
+                        .setPositiveButton("Cho phép", (d, w) -> {
+                            try {
+                                Intent intent = new Intent(
+                                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:" + getPackageName())
+                                );
+                                startActivity(intent);
+                            } catch (Exception e) {
+                                try {
+                                    Intent fallback = new Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:" + getPackageName())
+                                    );
+                                    startActivity(fallback);
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        })
+                        .setNegativeButton("Để sau", null)
+                        .show();
+            } catch (Exception ignored) {
+            }
+        }, 2500);
     }
 
     private void scheduleRetry() {
