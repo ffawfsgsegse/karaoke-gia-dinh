@@ -1,0 +1,45 @@
+name: Build Android TV APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android-tv/**'
+      - '.github/workflows/build-tv-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android TV APK
+        working-directory: android-tv
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: cp android-tv/app/build/outputs/apk/debug/app-debug.apk karaoke-tv.apk
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: tv-latest
+          name: Karaoke Gia Đình Android TV
+          body: Ứng dụng Android TV cho Karaoke Gia Đình (AQUA / Sony / TCL / Xiaomi Android TV).
+          files: karaoke-tv.apk

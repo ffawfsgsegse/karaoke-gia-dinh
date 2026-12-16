@@ -958,6 +958,9 @@ app.get('/tv', (_req, res) => {
 app.get(['/yuho', '/remote', '/r', '/m'], (_req, res) => {
   res.redirect(`/?mode=remote&room=${DEFAULT_FAMILY_ROOM}`);
 });
+app.get('/apk', (_req, res) => {
+  res.redirect('https://github.com/ffawfsgsegse/karaoke-gia-dinh/releases/download/tv-latest/karaoke-tv.apk');
+});
 
 // Fallback to index.html for SPA/deep links
 app.get('*', (_req, res) => {
