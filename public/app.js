@@ -190,16 +190,27 @@
   };
 
   // ---------- Toast & Cheer UI ----------
+  let toastHideTimer = null;
   function showToast(message) {
+    const text = String(message || '').trim();
+    if (!text) return;
+    el.toastContainer.innerHTML = '';
+    clearTimeout(toastHideTimer);
+
     const node = document.createElement('div');
-    node.className = 'toast';
-    node.textContent = message;
+    let variant = '';
+    if (text.includes('⚡') || text.includes('⬆️') || text.includes('ưu tiên')) variant = ' toast-priority';
+    else if (text.includes('🗑️') || text.includes('❌') || text.includes('Không thể')) variant = ' toast-warn';
+
+    node.className = `toast${variant}`;
+    node.textContent = text.length > 90 ? text.slice(0, 87) + '...' : text;
     el.toastContainer.appendChild(node);
-    setTimeout(() => {
+
+    toastHideTimer = setTimeout(() => {
       node.style.opacity = '0';
-      node.style.transition = 'opacity 0.3s ease';
-      setTimeout(() => node.remove(), 320);
-    }, 3200);
+      node.style.transition = 'opacity 0.28s ease';
+      setTimeout(() => node.remove(), 300);
+    }, 2500);
   }
 
   function spawnCheerBurst({ emoji, label, sender }) {
