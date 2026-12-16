@@ -1,4 +1,4 @@
-const CACHE_NAME = 'karaoke-gia-dinh-v8';
+const CACHE_NAME = 'karaoke-gia-dinh-v9';
 const STATIC_ASSETS = ['/', '/styles.css', '/app.js', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

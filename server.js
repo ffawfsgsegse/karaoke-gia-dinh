@@ -222,7 +222,7 @@ async function searchYouTube(query, limit = 24) {
 
 // Curated karaoke categories for instant home discovery
 const CATEGORY_QUERIES = {
-  trending: 'karaoke nhạc trẻ hot nhất hiện nay 2026',
+  trending: 'karaoke beat chuẩn nhạc trẻ bolero hay nhất',
   nhactre: 'karaoke nhạc trẻ việt nam hot beat chuẩn',
   bolero: 'karaoke bolero trữ tình chọn lọc beat chuẩn',
   remix: 'karaoke nhạc sống remix sôi động gia đình',
@@ -423,8 +423,10 @@ app.get('/api/suggestions', async (req, res) => {
   }
   const query = CATEGORY_QUERIES[category] || CATEGORY_QUERIES.trending;
   try {
-    const songs = await searchYouTube(query, 20);
-    res.json({ category, songs });
+    const raw = await searchYouTube(query, 32);
+    // Keep real single karaoke songs (1–10 mins) and skip 1-hour compilation mixes
+    const filtered = raw.filter((s) => !s.seconds || (s.seconds >= 60 && s.seconds <= 600));
+    res.json({ category, songs: (filtered.length ? filtered : raw).slice(0, 20) });
   } catch (err) {
     res.status(502).json({
       category,
