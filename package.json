@@ -1,0 +1,21 @@
+{
+  "name": "karaoke-gia-dinh",
+  "version": "1.0.0",
+  "description": "Phần mềm hát Karaoke gia đình tối ưu cho iPad, hỗ trợ TV + điều khiển từ xa, tìm kiếm toàn bộ nhạc YouTube và phát nhạc Offline",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1",
+    "yt-search": "^2.12.1"
+  }
+}

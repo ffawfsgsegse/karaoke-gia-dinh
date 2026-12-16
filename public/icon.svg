@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#4c1d95"/>
+      <stop offset="100%" stop-color="#be185d"/>
+    </linearGradient>
+    <linearGradient id="mic" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="8"/>
+  <!-- Microphone head -->
+  <rect x="200" y="106" width="112" height="176" rx="56" fill="url(#mic)"/>
+  <line x1="216" y1="158" x2="296" y2="158" stroke="#7c2d12" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
+  <line x1="216" y1="194" x2="296" y2="194" stroke="#7c2d12" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
+  <line x1="216" y1="230" x2="296" y2="230" stroke="#7c2d12" stroke-width="8" stroke-linecap="round" opacity="0.45"/>
+  <!-- Mic cradle & stand -->
+  <path d="M160 232v18c0 53 43 96 96 96s96-43 96-96v-18" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+  <line x1="256" y1="346" x2="256" y2="404" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+  <line x1="198" y1="404" x2="314" y2="404" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+  <!-- Musical sparkles -->
+  <circle cx="384" cy="138" r="14" fill="#38bdf8"/>
+  <circle cx="128" cy="162" r="10" fill="#f472b6"/>
+  <circle cx="394" cy="212" r="8" fill="#fde047"/>
+</svg>

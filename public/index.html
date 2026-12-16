@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Karaoke Gia Đình — iPad & TV</title>
+  <meta name="description" content="Phần mềm hát Karaoke gia đình tối ưu cho iPad, TV và điện thoại" />
+  <meta name="theme-color" content="#090d1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Karaoke Nhà" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="mode-ipad">
+  <!-- Floating Cheer Layer (works across iPad & TV modes) -->
+  <div id="cheerLayer" class="cheer-layer" aria-hidden="true"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <img src="/icon.svg" alt="Karaoke" class="brand-icon" />
+      <div class="brand-text">
+        <span class="brand-title">Karaoke Gia Đình</span>
+        <span class="brand-sub" id="connectionBadge">Phòng: HOME • Đang kết nối...</span>
+      </div>
+    </div>
+
+    <nav class="mode-switcher" role="tablist" aria-label="Chế độ sử dụng">
+      <button class="mode-btn active" data-mode="ipad" role="tab">
+        <span class="mode-ico">🎤</span>
+        <span>Hát trên iPad</span>
+      </button>
+      <button class="mode-btn" data-mode="tv" role="tab">
+        <span class="mode-ico">📺</span>
+        <span>Màn hình TV</span>
+      </button>
+      <button class="mode-btn" data-mode="remote" role="tab">
+        <span class="mode-ico">📱</span>
+        <span>Điều khiển TV</span>
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button id="btnOpenConnect" class="btn btn-glow" title="Quét QR kết nối iPad / Điện thoại">
+        <span>📲</span>
+        <span class="hide-sm">Kết nối QR</span>
+      </button>
+      <button id="btnOpenQueueMobile" class="btn btn-secondary queue-toggle-btn" title="Mở rộng Danh sách chờ">
+        <span>📋</span>
+        <span class="hide-sm">Hàng đợi</span>
+        <span id="queueCountBadge" class="badge">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="app-shell">
+    <!-- LEFT / TOP STAGE COLUMN: Video Player + Controls + Queue (on iPad) / Fullscreen (on TV) -->
+    <section class="stage-column" id="stageColumn">
+      <!-- Video Stage Container -->
+      <div class="player-card" id="playerCard">
+        <div class="player-viewport" id="playerViewport">
+          <!-- YouTube IFrame Player target -->
+          <div id="ytPlayerContainer" class="media-layer hidden">
+            <div id="ytPlayerMount"></div>
+          </div>
+
+          <!-- Offline HTML5 Video Player -->
+          <video id="localVideoPlayer" class="media-layer hidden" playsinline webkit-playsinline controlslist="nodownload"></video>
+
+          <!-- Offline Audio Visualizer Layer -->
+          <div id="localAudioStage" class="media-layer audio-stage hidden">
+            <div class="audio-disc">🎤</div>
+            <h2 id="audioTitle">Đang phát nhạc Offline</h2>
+            <p id="audioArtist">Karaoke Gia Đình</p>
+            <audio id="localAudioPlayer" playsinline></audio>
+          </div>
+
+          <!-- Idle Screen (no song playing) -->
+          <div id="idleOverlay" class="stage-overlay idle-overlay">
+            <div class="idle-glow"></div>
+            <div class="idle-content">
+              <div class="idle-mic">🎤</div>
+              <h2>Sẵn Sàng Ca Hát!</h2>
+              <p id="idleSubtitle">Chọn một bài hát bên phải hoặc quét mã QR bằng iPad / điện thoại để bắt đầu.</p>
+              <div class="idle-quick-actions">
+                <button class="btn btn-primary btn-lg" id="btnIdleBrowse">🔍 Chọn bài ngay</button>
+                <button class="btn btn-secondary btn-lg" id="btnIdleQr">📲 Hiện mã QR kết nối</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- iPad Safari Tap-To-Unmute / Start Overlay -->
+          <div id="unlockOverlay" class="stage-overlay unlock-overlay hidden">
+            <div class="unlock-box">
+              <div class="unlock-icon">🔊</div>
+              <h3>Chạm để bật âm thanh Karaoke</h3>
+              <p>Trình duyệt trên iPad/TV cần bạn chạm 1 lần để phát tiếng.</p>
+              <button id="btnUnlockAudio" class="btn btn-primary btn-lg">▶️ Bắt đầu phát nhạc</button>
+            </div>
+          </div>
+
+          <!-- Embed-Blocked Error Recovery Overlay -->
+          <div id="errorOverlay" class="stage-overlay error-overlay hidden">
+            <div class="error-box">
+              <div class="error-icon">⚠️</div>
+              <h3 id="errorTitle">Video này không cho phép phát nhúng</h3>
+              <p id="errorDesc">Chủ kênh YouTube đã tắt phát trên ứng dụng ngoài. Hãy chọn bản Karaoke khác của bài này nhé!</p>
+              <div class="error-actions">
+                <button id="btnFindAlternative" class="btn btn-primary">🔍 Tìm bản Karaoke khác</button>
+                <button id="btnErrorNext" class="btn btn-secondary">⏭️ Qua bài tiếp</button>
+                <a id="btnOpenOnYouTube" class="btn btn-ghost" target="_blank" rel="noopener">↗️ Mở YouTube</a>
+              </div>
+            </div>
+          </div>
+
+          <!-- TV Floating Corner QR & Ticker Overlay (shown in TV mode) -->
+          <div class="tv-hud-top" id="tvHudTop">
+            <div class="tv-now-pill">
+              <span class="live-dot"></span>
+              <div class="tv-now-meta">
+                <span class="tv-now-label">ĐANG HÁT</span>
+                <strong id="tvNowTitle">Chưa chọn bài hát</strong>
+              </div>
+            </div>
+            <div class="tv-next-pill" id="tvNextPill">
+              <span class="tv-next-label">TIẾP THEO:</span>
+              <strong id="tvNextTitle">Trống</strong>
+            </div>
+            <div class="tv-top-actions">
+              <button id="btnTvToggleQr" class="btn btn-glass btn-sm">📲 Mã QR</button>
+              <button id="btnTvExit" class="btn btn-glass btn-sm">✕ Thoát TV</button>
+            </div>
+          </div>
+
+          <div class="tv-qr-widget" id="tvQrWidget">
+            <img id="tvQrImage" alt="QR kết nối" />
+            <div class="tv-qr-caption">
+              <strong>Quét chọn bài</strong>
+              <span>Phòng: <b id="tvQrRoomCode">HOME</b></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Playback Controls Bar -->
+        <div class="controls-bar" id="controlsBar">
+          <div class="now-playing-row">
+            <div class="now-info">
+              <div class="now-title" id="nowTitle">Chưa có bài hát nào đang phát</div>
+              <div class="now-sub" id="nowSub">Hãy tìm và chọn bài hát yêu thích của gia đình</div>
+            </div>
+            <div class="now-badges">
+              <span class="pill-badge" id="nowSourceBadge" hidden>YouTube</span>
+              <span class="pill-badge pill-singer" id="nowSingerBadge" hidden>🎤 Gia đình</span>
+            </div>
+          </div>
+
+          <div class="progress-row">
+            <span class="time-label" id="timeCurrent">0:00</span>
+            <input type="range" id="seekSlider" class="range-slider seek-slider" min="0" max="100" value="0" step="1" aria-label="Tua bài hát" />
+            <span class="time-label" id="timeDuration">0:00</span>
+          </div>
+
+          <div class="transport-row">
+            <div class="transport-left">
+              <button id="btnReplay" class="ctrl-btn" title="Hát lại từ đầu">
+                <span>↺</span><small>Hát lại</small>
+              </button>
+              <button id="btnPlayPause" class="ctrl-btn ctrl-primary" title="Phát / Tạm dừng">
+                <span id="playPauseIcon">▶️</span><small id="playPauseLabel">Phát</small>
+              </button>
+              <button id="btnNext" class="ctrl-btn" title="Qua bài tiếp theo">
+                <span>⏭️</span><small>Qua bài</small>
+              </button>
+            </div>
+
+            <div class="transport-right">
+              <div class="speed-control" title="Tốc độ nhạc">
+                <button class="speed-btn" data-rate="0.9">0.9x</button>
+                <button class="speed-btn active" data-rate="1">1x</button>
+                <button class="speed-btn" data-rate="1.1">1.1x</button>
+              </div>
+              <div class="volume-control">
+                <button id="btnMute" class="icon-btn" title="Tắt / Bật tiếng">🔊</button>
+                <input type="range" id="volumeSlider" class="range-slider volume-slider" min="0" max="100" value="85" aria-label="Âm lượng" />
+              </div>
+              <button id="btnFullscreen" class="icon-btn" title="Toàn màn hình">⛶</button>
+            </div>
+          </div>
+
+          <!-- Family Cheer Bar -->
+          <div class="cheer-bar">
+            <span class="cheer-title">Cổ vũ:</span>
+            <button class="cheer-btn" data-emoji="👏" data-label="Vỗ tay!">👏 Vỗ tay</button>
+            <button class="cheer-btn" data-emoji="❤️" data-label="Hay quá!">❤️ Hay quá</button>
+            <button class="cheer-btn" data-emoji="🎆" data-label="Bùng nổ!">🎆 Pháo hoa</button>
+            <button class="cheer-btn" data-emoji="🍻" data-label="Dô nào!">🍻 Nâng ly</button>
+            <button class="cheer-btn" data-emoji="🌟" data-label="Ca sĩ số 1!">🌟 Số 1</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Queue Panel (Visible under player on iPad landscape, toggleable modal on small screens/remote) -->
+      <aside class="queue-panel" id="queuePanel">
+        <div class="panel-header">
+          <div class="panel-title-wrap">
+            <h3>📋 Danh sách chờ (<span id="queueCountText">0</span>)</h3>
+          </div>
+          <div class="panel-header-actions">
+            <button id="btnExpandQueue" class="btn btn-glow btn-sm" title="Xem danh sách chờ toàn chiều cao">⤢ Xem rộng</button>
+            <button id="btnClearQueue" class="btn btn-ghost btn-sm" title="Xóa toàn bộ hàng đợi">🗑️ Xóa hết</button>
+            <button id="btnCloseQueueMobile" class="btn btn-ghost btn-sm close-queue-mobile">✕ Đóng</button>
+          </div>
+        </div>
+        <div id="queueList" class="queue-list">
+          <div class="empty-state-mini">
+            Chưa có bài nào trong hàng đợi. Hãy chọn bài hát tiếp theo nhé!
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- RIGHT / MAIN BROWSER COLUMN: Clean 4-Tab Switcher -->
+    <section class="library-column" id="libraryColumn">
+      <!-- Right Column Top Switcher -->
+      <div class="right-panel-switcher" role="tablist">
+        <button class="right-switch-btn active" data-right-view="browse" role="tab">
+          <span>🔍 Chọn bài</span>
+        </button>
+        <button class="right-switch-btn" data-right-view="queue" role="tab">
+          <span>📋 Danh sách chờ</span>
+          <span id="rightQueueBadge" class="badge">0</span>
+        </button>
+        <button class="right-switch-btn" data-right-view="favorites" role="tab">
+          <span>❤️ Yêu thích</span>
+        </button>
+        <button class="right-switch-btn" data-right-view="local" role="tab">
+          <span>💾 Offline</span>
+        </button>
+      </div>
+
+      <!-- BROWSE / FAVORITES / OFFLINE VIEW -->
+      <div id="rightBrowseView" class="right-view">
+        <!-- Search Bar -->
+        <div class="search-box-wrap" id="searchBoxWrap">
+          <form id="searchForm" class="search-form" autocomplete="off">
+            <span class="search-ico">🔍</span>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="Nhập tên bài hát, ca sĩ... (VD: Duyên Phận, Cầu Vồng Khuyết tone nam)"
+              enterkeyhint="search"
+            />
+            <button type="button" id="btnClearSearch" class="search-clear hidden" title="Xóa tìm kiếm">✕</button>
+            <button type="button" id="btnVoiceSearch" class="btn-voice" title="Tìm bằng giọng nói">🎙️</button>
+            <button type="submit" class="btn btn-primary search-submit">Tìm</button>
+          </form>
+        </div>
+
+        <!-- Contextual Sub-bar (only shown when needed: search results or clear action) -->
+        <div class="library-subbar hidden" id="librarySubbar">
+          <div class="subbar-title" id="subbarTitle"></div>
+          <div class="subbar-actions" id="subbarActions"></div>
+        </div>
+
+        <!-- Offline Upload Bar (shown only on Offline tab) -->
+        <div class="offline-upload-bar hidden" id="offlineUploadBar">
+          <div class="upload-info">
+            <strong>💾 Kho Nhạc Offline (hát không cần mạng)</strong>
+            <span>Chép file <code>.mp4</code>, <code>.mp3</code> vào thư mục <code>media/</code> hoặc tải lên trực tiếp:</span>
+          </div>
+          <label class="btn btn-primary upload-label">
+            <span>⬆️ Tải bài hát lên</span>
+            <input type="file" id="offlineFileInput" multiple accept=".mp4,.webm,.mkv,.mov,.m4v,.mp3,.m4a,.wav,.ogg,.aac" hidden />
+          </label>
+        </div>
+
+        <!-- Song Results List -->
+        <div class="songs-container" id="songsContainer">
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Đang tải danh sách bài hát Karaoke...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- SPACIOUS FULL-HEIGHT QUEUE VIEW -->
+      <div id="rightQueueView" class="right-view hidden">
+        <div class="full-queue-now" id="fullQueueNow">
+          <div class="full-queue-now-label">🎤 ĐANG PHÁT</div>
+          <div class="full-queue-now-body" id="fullQueueNowBody">
+            <span class="empty-inline">Chưa có bài nào đang phát</span>
+          </div>
+        </div>
+        <div class="library-subbar">
+          <div class="subbar-title">📋 Bài hát sắp phát (<span id="rightQueueCountText">0</span> bài)</div>
+          <div class="subbar-actions">
+            <button id="btnBackToBrowse" class="btn btn-secondary btn-sm">+ Chọn thêm bài</button>
+            <button id="btnClearQueueFull" class="btn btn-ghost btn-sm">🗑️ Xóa hết</button>
+          </div>
+        </div>
+        <div id="fullQueueList" class="full-queue-list">
+          <div class="empty-state">
+            <p>Danh sách chờ đang trống. Bấm <b>+ Chọn thêm bài</b> để thêm bài hát cho gia đình nhé!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Connect QR & Room Settings -->
+  <div class="modal-backdrop hidden" id="connectModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>📲 Kết nối iPad, TV & Điện thoại</h3>
+        <button class="icon-btn" data-close-modal="connectModal">✕</button>
+      </div>
+      <div class="modal-body connect-modal-body">
+        <div class="qr-section">
+          <div class="qr-box">
+            <img id="modalQrImage" alt="Mã QR kết nối phòng Karaoke" />
+          </div>
+          <p class="qr-hint">Mở Camera trên <strong>iPad hoặc điện thoại</strong> quét mã này để chọn bài hát từ xa ngay lập tức!</p>
+          <div class="link-copy-row">
+            <input type="text" id="remoteShareUrl" readonly />
+            <button id="btnCopyRemoteUrl" class="btn btn-secondary btn-sm">Sao chép</button>
+          </div>
+          <div class="link-copy-row">
+            <input type="text" id="ipadShareUrl" readonly />
+            <button id="btnCopyIpadUrl" class="btn btn-ghost btn-sm">Link iPad</button>
+          </div>
+        </div>
+
+        <div class="room-settings-section">
+          <div class="form-group">
+            <label for="inputDeviceName">Tên của bạn / thiết bị này</label>
+            <input type="text" id="inputDeviceName" placeholder="VD: iPad Phòng Khách, Ba, Mẹ..." maxlength="28" />
+          </div>
+
+          <div class="form-group">
+            <label for="inputRoomCode">Mã phòng Karaoke</label>
+            <div class="room-code-row">
+              <input type="text" id="inputRoomCode" placeholder="HOME" maxlength="8" />
+              <button id="btnRandomRoom" class="btn btn-ghost btn-sm" title="Tạo mã phòng ngẫu nhiên">🎲 Ngẫu nhiên</button>
+              <button id="btnApplyRoom" class="btn btn-primary btn-sm">Vào phòng</button>
+            </div>
+            <small class="form-help">Mặc định cả nhà dùng chung phòng <b>HOME</b>. Khi đưa lên mạng online, hãy tạo mã riêng (VD: <b>NHATUI</b>) để không trùng với người khác.</small>
+          </div>
+
+          <div class="connected-devices-box">
+            <h4>Thiết bị đang trong phòng (<span id="deviceCount">0</span>)</h4>
+            <ul id="connectedDevicesList" class="devices-list"></ul>
+          </div>
+
+          <div class="ipad-pwa-tip">
+            <strong>💡 Mẹo cài như ứng dụng thật trên iPad:</strong>
+            <span>Mở bằng trình duyệt <b>Safari</b> → Bấm nút <b>Chia sẻ (ô vuông có mũi tên lên)</b> → Chọn <b>"Thêm vào Màn hình chính"</b>.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Song to Family Playlist -->
+  <div class="modal-backdrop hidden" id="playlistModal">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>📂 Thêm vào Bộ sưu tập</h3>
+        <button class="icon-btn" data-close-modal="playlistModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="playlistModalSongTitle" class="modal-song-preview"></p>
+        <div id="playlistModalChoices" class="playlist-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
