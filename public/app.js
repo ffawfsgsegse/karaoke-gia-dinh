@@ -320,12 +320,12 @@
     if (state.mode !== 'tv') return;
     document.body.classList.remove('tv-hud-hidden');
     clearTimeout(state.tvHudTimer);
-    if (state.room.currentSong && state.room.playback?.isPlaying) {
+    if (state.room.currentSong) {
       state.tvHudTimer = setTimeout(() => {
-        if (state.mode === 'tv' && state.room.currentSong && state.room.playback?.isPlaying) {
+        if (state.mode === 'tv' && state.room.currentSong) {
           document.body.classList.add('tv-hud-hidden');
         }
-      }, 5000);
+      }, 4000);
     }
   }
 
@@ -433,7 +433,7 @@
       playerVars: {
         autoplay: 1,
         enablejsapi: 1,
-        controls: 1,
+        controls: state.mode === 'tv' ? 0 : 1,
         playsinline: 1,
         rel: 0,
         modestbranding: 1,
@@ -736,7 +736,9 @@
     const { currentSong, queue = [], playback = {}, devices = [] } = state.room;
 
     // Now Playing
+    document.body.classList.toggle('tv-playing', Boolean(currentSong));
     if (currentSong) {
+      if (state.mode === 'tv') wakeTvHud();
       el.nowTitle.textContent = currentSong.title;
       el.nowSub.textContent = currentSong.artist || 'Karaoke Gia Đình';
       el.nowSourceBadge.hidden = false;
