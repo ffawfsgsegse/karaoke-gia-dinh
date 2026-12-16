@@ -393,7 +393,7 @@
     if (state.ytPlayer && state.ytPlayerReady && typeof state.ytPlayer.loadVideoById === 'function') {
       try {
         state.pendingYtVideoId = null;
-        state.ytPlayer.loadVideoById({ videoId, startSeconds: 0 });
+        state.ytPlayer.loadVideoById({ videoId, startSeconds: 0, suggestedQuality: 'hd720' });
         applyVolumeAndRate();
         scheduleAutoplayCheck();
         return;
@@ -450,8 +450,9 @@
           if (state.pendingYtVideoId && state.pendingYtVideoId !== state.ytInitialVideoId) {
             const nextVid = state.pendingYtVideoId;
             state.pendingYtVideoId = null;
-            ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0 });
+            ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0, suggestedQuality: 'hd720' });
           } else if (state.room.playback?.isPlaying) {
+            try { ev.target.setPlaybackQuality?.('hd720'); } catch {}
             ev.target.playVideo();
           }
 
@@ -476,6 +477,18 @@
           const code = ev.data;
           const song = state.room.currentSong;
           if (!song) return;
+          // On TV HTML5 decode glitch (Error 5), retry once via clean player recreation before showing error
+          if (code === 5 && state.lastErrorRetryUid !== song.uid) {
+            state.lastErrorRetryUid = song.uid;
+            showToast('🔄 Đang tải lại luồng phát mượt hơn cho TV...');
+            destroyYouTubePlayer();
+            setTimeout(() => {
+              if (state.room.currentSong?.uid === song.uid) {
+                ensureYouTubePlayer(song.videoId);
+              }
+            }, 700);
+            return;
+          }
           el.unlockOverlay.classList.add('hidden');
           el.errorOverlay.classList.remove('hidden');
           if (code === 101 || code === 150) {
@@ -704,7 +717,7 @@
     if (dur > 0) {
       socket.emit('player:syncProgress', { currentTime: cur, duration: dur, isPlaying: playing });
     }
-  }, 1000);
+  }, 2000);
 
   function updateProgressUI(cur, dur) {
     el.timeCurrent.textContent = formatTime(cur);

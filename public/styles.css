@@ -457,7 +457,16 @@ button {
   justify-content: center;
 }
 
-/* TV HUD (hidden in iPad mode, shown in TV mode) */
+body.mode-tv .stage-overlay {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.mode-tv .btn-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(9, 13, 26, 0.88);
+}
 .tv-hud-top, .tv-qr-widget {
   display: none;
 }
@@ -1468,36 +1477,34 @@ body.mode-tv .player-viewport {
 
 body.mode-tv .controls-bar {
   position: fixed;
-  left: 20px;
-  right: 20px;
-  bottom: 18px;
+  left: 36px;
+  right: 36px;
+  bottom: 24px;
   z-index: 30;
-  border-radius: 18px;
-  background: rgba(9, 13, 26, 0.82);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  border-radius: 16px;
+  background: rgba(9, 13, 26, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 
 body.mode-tv.tv-hud-hidden .controls-bar,
 body.mode-tv.tv-hud-hidden .tv-hud-top {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transform: translateY(10px);
 }
 
 body.mode-tv .tv-hud-top {
   display: flex;
   position: absolute;
-  top: 16px;
-  left: 20px;
-  right: 20px;
+  top: 24px;
+  left: 36px;
+  right: 36px;
   z-index: 25;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.25s ease;
 }
 
 .tv-now-pill, .tv-next-pill {
@@ -1506,8 +1513,7 @@ body.mode-tv .tv-hud-top {
   gap: 10px;
   padding: 8px 14px;
   border-radius: 14px;
-  background: rgba(9, 13, 26, 0.78);
-  backdrop-filter: blur(12px);
+  background: rgba(9, 13, 26, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.14);
   max-width: 44%;
 }
@@ -1549,17 +1555,21 @@ body.mode-tv .tv-hud-top {
 body.mode-tv .tv-qr-widget {
   display: flex;
   position: absolute;
-  right: 20px;
-  bottom: 168px;
+  right: 42px;
+  bottom: 42px;
   z-index: 26;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   padding: 10px;
-  border-radius: 16px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.96);
   color: #0f172a;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+body.mode-tv:not(.tv-hud-hidden) .tv-qr-widget {
+  bottom: 180px;
 }
 
 body.mode-tv .tv-qr-widget.qr-collapsed {
@@ -1567,8 +1577,8 @@ body.mode-tv .tv-qr-widget.qr-collapsed {
 }
 
 .tv-qr-widget img {
-  width: 122px;
-  height: 122px;
+  width: 108px;
+  height: 108px;
   display: block;
 }
 

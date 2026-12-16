@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -51,13 +52,21 @@ public class MainActivity extends Activity {
         rootLayout.setBackgroundColor(Color.parseColor("#070b16"));
         setContentView(rootLayout);
 
-        // 1. Setup WebView for Karaoke TV
+        // 1. Setup WebView for Karaoke TV (Hardware-accelerated H.264 decoding)
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#070b16"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
+
+        // Allow cookies & third-party YouTube embed cookies (prevents YouTube Error 5)
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -70,10 +79,8 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        // Desktop-style Chrome UA ensures smooth YouTube IFrame HD playback on Android TV
-        settings.setUserAgentString(
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
-        );
+        // Keep the TV's native Android WebView User-Agent so YouTube serves
+        // hardware-accelerated H.264 video instead of heavy desktop AV1/VP9 streams!
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
