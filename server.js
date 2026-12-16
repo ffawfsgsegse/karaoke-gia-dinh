@@ -950,6 +950,15 @@ io.on('connection', (socket) => {
   });
 });
 
+// Short friendly routes for easy typing on TV remotes & tablets
+const DEFAULT_FAMILY_ROOM = sanitizeRoomCode(process.env.DEFAULT_ROOM || 'GD88');
+app.get('/tv', (_req, res) => {
+  res.redirect(`/?mode=tv&room=${DEFAULT_FAMILY_ROOM}`);
+});
+app.get(['/yuho', '/remote', '/r', '/m'], (_req, res) => {
+  res.redirect(`/?mode=remote&room=${DEFAULT_FAMILY_ROOM}`);
+});
+
 // Fallback to index.html for SPA/deep links
 app.get('*', (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
