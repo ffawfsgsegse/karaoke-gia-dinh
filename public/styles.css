@@ -1368,6 +1368,15 @@ body.mode-tv .btn-glass {
   color: #04131c;
 }
 
+.tag-frequent {
+  background: rgba(245, 158, 11, 0.94);
+  color: #0f172a;
+}
+
+.song-card.is-frequent {
+  border-color: rgba(245, 158, 11, 0.32);
+}
+
 .song-info {
   flex: 1;
   min-width: 0;

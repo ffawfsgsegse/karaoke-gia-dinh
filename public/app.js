@@ -1026,6 +1026,70 @@
     });
   }
 
+  // ---------- Persistent Family Frequently-Sung Songs (saved permanently in device storage, max 100 songs ~25KB) ----------
+  const FAMILY_TOP_KEY = 'karaoke_family_top_v1';
+  const FAMILY_TOP_MAX = 100;
+
+  function normalizeVi(str) {
+    return String(str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'D')
+      .toLowerCase();
+  }
+
+  function loadFamilyTopSongs() {
+    try {
+      const raw = localStorage.getItem(FAMILY_TOP_KEY);
+      const arr = JSON.parse(raw || '[]');
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveFamilyTopSongs(list) {
+    try {
+      localStorage.setItem(FAMILY_TOP_KEY, JSON.stringify(list.slice(0, FAMILY_TOP_MAX)));
+    } catch {}
+  }
+
+  function recordFamilyTopSong(song) {
+    if (!song || !song.id) return;
+    const list = loadFamilyTopSongs();
+    const existing = list.find((s) => s.id === song.id);
+    if (existing) {
+      existing.count = (existing.count || 1) + 1;
+      existing.lastSungAt = Date.now();
+      if (song.title) existing.title = song.title;
+      if (song.thumbnail) existing.thumbnail = song.thumbnail;
+      if (song.duration) existing.duration = song.duration;
+    } else {
+      list.push({
+        id: song.id,
+        source: song.source || 'youtube',
+        videoId: song.videoId || null,
+        title: song.title || '',
+        artist: song.artist || 'YouTube Karaoke',
+        duration: song.duration || '',
+        thumbnail: song.thumbnail || '',
+        count: 1,
+        lastSungAt: Date.now()
+      });
+    }
+    list.sort((a, b) => (b.count - a.count) || (b.lastSungAt - a.lastSungAt));
+    saveFamilyTopSongs(list);
+  }
+
+  function getFamilyCountMap() {
+    const map = new Map();
+    for (const s of loadFamilyTopSongs()) {
+      map.set(s.id, s.count || 1);
+    }
+    return map;
+  }
+
   function renderSongsList(songs, opts = {}) {
     state.displayedSongs = songs || [];
     if (!songs || !songs.length) {
@@ -1037,23 +1101,21 @@
       return;
     }
 
-    const canDeleteOffline = Boolean(opts.canDeleteOffline);
-    const playlistRemoveId = opts.playlistRemoveId || null;
+    const freqMap = getFamilyCountMap();
 
     el.songsContainer.innerHTML = songs
       .map((song, idx) => {
-        const fav = isFavorited(song.id);
         const isLocal = song.source === 'local';
-        const encodedLocal = isLocal ? song.id.replace(/^local:/, '') : '';
+        const sungCount = song._familyCount || freqMap.get(song.id) || 0;
         return `
-          <article class="song-card" data-song-idx="${idx}">
+          <article class="song-card ${sungCount > 0 ? 'is-frequent' : ''}" data-song-idx="${idx}">
             <div class="song-thumb-wrap" data-action="pick" data-idx="${idx}" title="Chọn hát bài này">
               ${
                 song.thumbnail
                   ? `<img class="song-thumb" src="${escapeHtml(song.thumbnail)}" alt="" loading="lazy" />`
                   : `<div class="song-thumb-offline">${song.mediaType === 'audio' ? '🎵' : '🎬'}</div>`
               }
-              ${isLocal ? `<span class="song-source-tag tag-local">Offline</span>` : ''}
+              ${sungCount > 0 ? `<span class="song-source-tag tag-frequent">${sungCount > 1 ? `⭐ ${sungCount} lần` : '⭐ Đã hát'}</span>` : isLocal ? `<span class="song-source-tag tag-local">Offline</span>` : ''}
               ${song.duration ? `<span class="song-duration">${escapeHtml(song.duration)}</span>` : ''}
             </div>
 
@@ -1085,14 +1147,29 @@
     el.librarySubbar.classList.remove('hidden');
     el.subbarTitle.textContent = `🔍 Kết quả: "${q}"`;
     el.subbarActions.innerHTML = `<button class="btn btn-ghost btn-sm" id="btnBackToTabs">✕ Xóa tìm kiếm</button>`;
-    showLoading(`Đang tìm "${q}" trên YouTube...`);
+
+    // Instant 0ms local match from family's saved frequent songs while YouTube loads!
+    const needle = normalizeVi(q);
+    const localMatches = loadFamilyTopSongs()
+      .filter((s) => normalizeVi(s.title).includes(needle) || normalizeVi(s.artist).includes(needle))
+      .slice(0, 6)
+      .map((s) => ({ ...s, _familyCount: s.count }));
+
+    if (localMatches.length) {
+      renderSongsList(localMatches);
+    } else {
+      showLoading(`Đang tìm "${q}" trên YouTube...`);
+    }
 
     try {
       const res = await fetch(
         `/api/search?q=${encodeURIComponent(q)}&mode=${encodeURIComponent(state.searchMode)}&source=youtube`
       );
       const data = await res.json();
-      const combined = data.youtube || [];
+      if (state.searchQuery !== q) return;
+      const ytList = data.youtube || [];
+      const seen = new Set(localMatches.map((s) => s.id));
+      const combined = [...localMatches, ...ytList.filter((s) => !seen.has(s.id))];
       if (data.youtubeError) {
         showToast(data.youtubeError);
       }
@@ -1100,7 +1177,9 @@
         emptyMessage: data.youtubeError || `Không tìm thấy bài hát nào cho "${q}". Hãy thử từ khóa ngắn hơn nhé!`
       });
     } catch {
-      renderSongsList([], { emptyMessage: 'Không kết nối được tới máy chủ Karaoke.' });
+      if (!localMatches.length) {
+        renderSongsList([], { emptyMessage: 'Không kết nối được tới máy chủ Karaoke.' });
+      }
     }
   }
 
@@ -1114,17 +1193,32 @@
     el.librarySubbar.classList.add('hidden');
     el.subbarActions.innerHTML = '';
 
-    // Default Trending Karaoke Suggestions
-    showLoading('Đang tải danh sách bài hát Karaoke...');
+    // Show family's frequently-sung songs IMMEDIATELY (0ms) right at the top!
+    const familyTop = loadFamilyTopSongs()
+      .slice(0, 15)
+      .map((s) => ({ ...s, _familyCount: s.count }));
+
+    if (familyTop.length) {
+      renderSongsList(familyTop);
+    } else {
+      showLoading('Đang tải danh sách bài hát Karaoke...');
+    }
+
+    // Fetch trending suggestions in background and append below family top songs
     try {
       const res = await fetch(`/api/suggestions?category=${encodeURIComponent(tab)}`);
       const data = await res.json();
+      if (state.searchQuery) return; // user started searching in the meantime
       if (data.error) showToast(data.error);
-      renderSongsList(data.songs || [], {
+      const seen = new Set(familyTop.map((s) => s.id));
+      const merged = [...familyTop, ...(data.songs || []).filter((s) => !seen.has(s.id))];
+      renderSongsList(merged, {
         emptyMessage: data.error || 'Không tải được gợi ý bài hát.'
       });
     } catch {
-      renderSongsList([], { emptyMessage: 'Không kết nối được YouTube. Hãy kiểm tra lại mạng Wi-Fi nhé!' });
+      if (!familyTop.length) {
+        renderSongsList([], { emptyMessage: 'Không kết nối được YouTube. Hãy kiểm tra lại mạng Wi-Fi nhé!' });
+      }
     }
   }
 
@@ -1514,6 +1608,7 @@
     if (!song) return;
 
     if (action === 'pick') {
+      recordFamilyTopSong(song);
       safeEmit('queue:add', { song, priority: false, addedBy: state.deviceName });
       const orig = btn.textContent;
       if (btn.classList.contains('btn-pick')) {
@@ -1521,6 +1616,7 @@
         setTimeout(() => { btn.textContent = orig; }, 900);
       }
     } else if (action === 'priority') {
+      recordFamilyTopSong(song);
       safeEmit('queue:add', { song, priority: true, addedBy: state.deviceName });
       const orig = btn.textContent;
       btn.textContent = '✓ Đã ưu tiên';
