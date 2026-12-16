@@ -502,7 +502,6 @@
             state.pendingYtVideoId = null;
             ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0, suggestedQuality: 'hd720' });
           } else if (state.room.playback?.isPlaying) {
-            try { ev.target.setPlaybackQuality?.('hd720'); } catch {}
             ev.target.playVideo();
           }
 
