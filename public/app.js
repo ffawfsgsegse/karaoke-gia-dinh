@@ -164,8 +164,6 @@
     librarySubbar: $('#librarySubbar'),
     subbarTitle: $('#subbarTitle'),
     subbarActions: $('#subbarActions'),
-    offlineUploadBar: $('#offlineUploadBar'),
-    offlineFileInput: $('#offlineFileInput'),
     songsContainer: $('#songsContainer'),
 
     connectModal: $('#connectModal'),
@@ -932,12 +930,6 @@
             <div class="song-actions">
               <button class="btn-pick" data-action="pick" data-idx="${idx}">+ Chọn bài</button>
               <button class="btn-priority" data-action="priority" data-idx="${idx}" title="Ưu tiên hát kế tiếp">⚡ Ưu tiên</button>
-              <button class="btn-fav ${fav ? 'active' : ''}" data-action="fav" data-fav-id="${escapeHtml(song.id)}" data-idx="${idx}" title="Yêu thích">${fav ? '❤️' : '🤍'}</button>
-              ${
-                canDeleteOffline && isLocal
-                  ? `<button class="btn-fav" data-action="delete-local" data-encoded="${escapeHtml(encodedLocal)}" title="Xóa file Offline">🗑️</button>`
-                  : ''
-              }
             </div>
           </article>
         `;
@@ -955,18 +947,17 @@
       return;
     }
 
-    el.offlineUploadBar.classList.add('hidden');
     el.librarySubbar.classList.remove('hidden');
     el.subbarTitle.textContent = `🔍 Kết quả: "${q}"`;
     el.subbarActions.innerHTML = `<button class="btn btn-ghost btn-sm" id="btnBackToTabs">✕ Xóa tìm kiếm</button>`;
-    showLoading(`Đang tìm "${q}" trên YouTube & Kho Offline...`);
+    showLoading(`Đang tìm "${q}" trên YouTube...`);
 
     try {
       const res = await fetch(
-        `/api/search?q=${encodeURIComponent(q)}&mode=${encodeURIComponent(state.searchMode)}&source=all`
+        `/api/search?q=${encodeURIComponent(q)}&mode=${encodeURIComponent(state.searchMode)}&source=youtube`
       );
       const data = await res.json();
-      const combined = [...(data.local || []), ...(data.youtube || [])];
+      const combined = data.youtube || [];
       if (data.youtubeError) {
         showToast(data.youtubeError);
       }
@@ -984,33 +975,9 @@
     el.searchInput.value = '';
     el.btnClearSearch.classList.add('hidden');
 
-    el.searchBoxWrap.classList.toggle('hidden', tab !== 'trending');
+    el.searchBoxWrap.classList.remove('hidden');
     el.librarySubbar.classList.add('hidden');
     el.subbarActions.innerHTML = '';
-    el.offlineUploadBar.classList.toggle('hidden', tab !== 'local');
-
-    if (tab === 'favorites') {
-      await fetchFavorites();
-      renderSongsList(state.favorites, {
-        emptyMessage: 'Chưa có bài yêu thích nào. Bấm biểu tượng 🤍 ở bất kỳ bài nào để lưu lại cho cả nhà!'
-      });
-      return;
-    }
-
-    if (tab === 'local') {
-      showLoading('Đang quét thư mục nhạc Offline...');
-      try {
-        const res = await fetch('/api/local-songs');
-        const data = await res.json();
-        renderSongsList(data.songs || [], {
-          canDeleteOffline: true,
-          emptyMessage: 'Thư mục nhạc Offline đang trống. Bạn có thể bấm "⬆️ Tải bài hát lên" hoặc chép file .mp4/.mp3 vào thư mục media/.'
-        });
-      } catch {
-        renderSongsList([], { emptyMessage: 'Không đọc được thư mục nhạc Offline.' });
-      }
-      return;
-    }
 
     // Default Trending Karaoke Suggestions
     showLoading('Đang tải danh sách bài hát Karaoke...');
@@ -1022,7 +989,7 @@
         emptyMessage: data.error || 'Không tải được gợi ý bài hát.'
       });
     } catch {
-      renderSongsList([], { emptyMessage: 'Không kết nối được YouTube. Hãy chuyển sang tab 💾 Offline nếu đang mất mạng!' });
+      renderSongsList([], { emptyMessage: 'Không kết nối được YouTube. Hãy kiểm tra lại mạng Wi-Fi nhé!' });
     }
   }
 
@@ -1264,15 +1231,12 @@
     });
   });
 
-  // Right Panel View Switcher (Browse Songs / Full Queue / Favorites / Offline)
+  // Right Panel View Switcher (Browse Songs vs Full Queue)
   function setRightView(view) {
     const isQueue = view === 'queue';
     el.rightBrowseView.classList.toggle('hidden', isQueue);
     el.rightQueueView.classList.toggle('hidden', !isQueue);
     el.rightSwitchBtns.forEach((b) => b.classList.toggle('active', b.dataset.rightView === view));
-    if (view === 'browse') loadTab('trending');
-    else if (view === 'favorites') loadTab('favorites');
-    else if (view === 'local') loadTab('local');
   }
 
   el.rightSwitchBtns.forEach((btn) => {
@@ -1422,27 +1386,6 @@
       toggleFavorite(song);
     } else if (action === 'playlist') {
       openPlaylistModal(song);
-    }
-  });
-
-  // Offline File Upload
-  el.offlineFileInput.addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    const formData = new FormData();
-    files.forEach((f) => formData.append('files', f));
-    showToast(`⬆️ Đang tải lên ${files.length} bài hát Offline...`);
-
-    try {
-      const res = await fetch('/api/local-songs/upload', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Lỗi tải file');
-      showToast(`✅ Đã thêm ${data.uploaded.length} bài vào kho Offline!`);
-      loadTab('local');
-    } catch (err) {
-      showToast(`❌ ${err.message}`);
-    } finally {
-      el.offlineFileInput.value = '';
     }
   });
 

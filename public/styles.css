@@ -844,8 +844,8 @@ body.mode-tv .btn-glass {
 /* Right Column Top Switcher & Full Queue View */
 .right-panel-switcher {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
   padding: 4px;
   border-radius: 14px;
   background: var(--bg-deep);
@@ -857,11 +857,11 @@ body.mode-tv .btn-glass {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 8px;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--text-secondary);
   white-space: nowrap;

@@ -234,17 +234,11 @@
       <!-- Right Column Top Switcher -->
       <div class="right-panel-switcher" role="tablist">
         <button class="right-switch-btn active" data-right-view="browse" role="tab">
-          <span>🔍 Chọn bài</span>
+          <span>🔍 Chọn bài hát</span>
         </button>
         <button class="right-switch-btn" data-right-view="queue" role="tab">
           <span>📋 Danh sách chờ</span>
           <span id="rightQueueBadge" class="badge">0</span>
-        </button>
-        <button class="right-switch-btn" data-right-view="favorites" role="tab">
-          <span>❤️ Yêu thích</span>
-        </button>
-        <button class="right-switch-btn" data-right-view="local" role="tab">
-          <span>💾 Offline</span>
         </button>
       </div>
 
@@ -267,22 +261,10 @@
           </form>
         </div>
 
-        <!-- Contextual Sub-bar (only shown when needed: search results or clear action) -->
+        <!-- Contextual Sub-bar (only shown when searching) -->
         <div class="library-subbar hidden" id="librarySubbar">
           <div class="subbar-title" id="subbarTitle"></div>
           <div class="subbar-actions" id="subbarActions"></div>
-        </div>
-
-        <!-- Offline Upload Bar (shown only on Offline tab) -->
-        <div class="offline-upload-bar hidden" id="offlineUploadBar">
-          <div class="upload-info">
-            <strong>💾 Kho Nhạc Offline (hát không cần mạng)</strong>
-            <span>Chép file <code>.mp4</code>, <code>.mp3</code> vào thư mục <code>media/</code> hoặc tải lên trực tiếp:</span>
-          </div>
-          <label class="btn btn-primary upload-label">
-            <span>⬆️ Tải bài hát lên</span>
-            <input type="file" id="offlineFileInput" multiple accept=".mp4,.webm,.mkv,.mov,.m4v,.mp3,.m4a,.wav,.ogg,.aac" hidden />
-          </label>
         </div>
 
         <!-- Song Results List -->
