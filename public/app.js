@@ -927,7 +927,7 @@
       el.queueList.innerHTML = queue
         .map(
           (song, idx) => `
-          <div class="queue-item">
+          <div class="queue-item ${idx === 0 ? 'is-next' : ''}">
             <div class="queue-index">${idx + 1}</div>
             ${
               song.thumbnail
@@ -936,13 +936,13 @@
             }
             <div class="queue-info">
               <div class="queue-title">${escapeHtml(song.title)}</div>
-              <div class="queue-meta">🎤 ${escapeHtml(song.addedBy || 'Gia đình')} • ${
+              <div class="queue-meta">${idx === 0 ? '⚡ Sắp hát • ' : ''}🎤 ${escapeHtml(song.addedBy || 'Gia đình')} • ${
             song.source === 'local' ? 'Offline' : escapeHtml(song.duration || 'YouTube')
           }</div>
             </div>
             <div class="queue-actions">
               <button class="q-btn" data-q-play="${escapeHtml(song.uid)}" title="Phát ngay">▶️</button>
-              ${idx > 0 ? `<button class="q-btn" data-q-top="${escapeHtml(song.uid)}" title="Ưu tiên lên #1">⬆️</button>` : ''}
+              ${idx > 0 ? `<button class="q-btn q-btn-priority" data-q-top="${escapeHtml(song.uid)}" title="Ưu tiên lên #1">⬆️</button>` : ''}
               <button class="q-btn q-btn-danger" data-q-del="${escapeHtml(song.uid)}" title="Xóa khỏi hàng đợi">✕</button>
             </div>
           </div>
@@ -962,14 +962,14 @@
             }
             <div class="full-queue-info">
               <div class="full-queue-title">${escapeHtml(song.title)}</div>
-              <div class="full-queue-meta">${idx === 0 ? '⚡ Sắp hát tiếp theo • ' : ''}🎤 ${escapeHtml(song.addedBy || 'Gia đình')} • ${
+              <div class="full-queue-meta">${idx === 0 ? '<span class="next-up-pill">⚡ SẮP HÁT TIẾP THEO</span>' : ''}🎤 ${escapeHtml(song.addedBy || 'Gia đình')} • ${
             song.source === 'local' ? '💾 Offline' : escapeHtml(song.duration || 'YouTube')
           }</div>
             </div>
             <div class="full-queue-actions">
               <button class="btn btn-primary btn-sm" data-q-play="${escapeHtml(song.uid)}">▶️ Hát ngay</button>
-              ${idx > 0 ? `<button class="btn btn-secondary btn-sm" data-q-top="${escapeHtml(song.uid)}">⬆️ Ưu tiên</button>` : ''}
-              <button class="q-btn q-btn-danger" data-q-del="${escapeHtml(song.uid)}" title="Xóa khỏi hàng đợi">✕</button>
+              ${idx > 0 ? `<button class="btn-queue-priority" data-q-top="${escapeHtml(song.uid)}">⬆️ Ưu tiên</button>` : ''}
+              <button class="btn-queue-delete" data-q-del="${escapeHtml(song.uid)}" title="Xóa khỏi hàng đợi">✕ Xóa</button>
             </div>
           </div>
         `

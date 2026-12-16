@@ -740,24 +740,41 @@ body.mode-tv .btn-glass {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  padding: 10px 11px;
+  background: #17213d;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-left: 4px solid #6366f1;
   border-radius: var(--radius-md);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.queue-item:nth-child(even) {
+  background: #121a31;
+}
+
+.queue-item.is-next {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), #1b2238 70%);
+  border-color: rgba(245, 158, 11, 0.55);
+  border-left: 5px solid #f59e0b;
 }
 
 .queue-index {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
-  background: rgba(168, 85, 247, 0.22);
-  color: #e9d5ff;
-  font-size: 12.5px;
+  background: rgba(99, 102, 241, 0.3);
+  color: #e0e7ff;
+  font-size: 13.5px;
   font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.queue-item.is-next .queue-index {
+  background: #f59e0b;
+  color: #090d1a;
 }
 
 .queue-thumb {
@@ -804,8 +821,9 @@ body.mode-tv .btn-glass {
 .q-btn {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(139, 92, 246, 0.22);
+  border: 1px solid rgba(139, 92, 246, 0.45);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -813,11 +831,28 @@ body.mode-tv .btn-glass {
 }
 
 .q-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(139, 92, 246, 0.38);
+}
+
+.q-btn-priority {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde047;
+}
+
+.q-btn-priority:hover {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+.q-btn-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
 }
 
 .q-btn-danger:hover {
-  background: rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.34);
+  color: #fff;
 }
 
 .empty-state-mini {
@@ -895,18 +930,22 @@ body.mode-tv .btn-glass {
 }
 
 .full-queue-now {
-  background: linear-gradient(135deg, rgba(147, 51, 234, 0.2), rgba(236, 72, 153, 0.14));
-  border: 1px solid rgba(168, 85, 247, 0.42);
-  border-radius: var(--radius-md);
-  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 95, 70, 0.26));
+  border: 2px solid rgba(34, 197, 94, 0.65);
+  border-radius: 16px;
+  padding: 14px 16px;
   flex-shrink: 0;
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.14);
 }
 
 .full-queue-now-label {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.06em;
-  color: #fde047;
+  color: #4ade80;
   margin-bottom: 6px;
 }
 
@@ -923,18 +962,18 @@ body.mode-tv .btn-glass {
 }
 
 .full-queue-now-title {
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 800;
-  color: #fff;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .full-queue-now-meta {
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  margin-top: 2px;
+  font-size: 13px;
+  color: #bbf7d0;
+  margin-top: 3px;
 }
 
 .empty-inline {
@@ -948,7 +987,7 @@ body.mode-tv .btn-glass {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   padding-right: 4px;
   -webkit-overflow-scrolling: touch;
 }
@@ -956,31 +995,40 @@ body.mode-tv .btn-glass {
 .full-queue-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: #182342;
+  border: 1.5px solid rgba(148, 163, 184, 0.24);
+  border-left: 5px solid #6366f1;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 
+.full-queue-card:nth-child(even) {
+  background: #121b33;
+  border-left-color: #38bdf8;
+}
+
 .full-queue-card:hover {
-  background: var(--bg-card-hover);
-  border-color: rgba(168, 85, 247, 0.35);
+  background: #202e54;
+  border-color: rgba(168, 85, 247, 0.5);
 }
 
 .full-queue-card.is-next {
-  border-color: rgba(245, 158, 11, 0.5);
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), var(--bg-card));
+  border: 2px solid rgba(245, 158, 11, 0.78);
+  border-left: 6px solid #f59e0b;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), #1c243d 65%);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.14);
 }
 
 .full-queue-num {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(168, 85, 247, 0.25);
-  color: #f3e8ff;
-  font-size: 15px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(99, 102, 241, 0.32);
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  color: #eef2ff;
+  font-size: 16px;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -988,15 +1036,34 @@ body.mode-tv .btn-glass {
   flex-shrink: 0;
 }
 
+.full-queue-card:nth-child(even) .full-queue-num {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+
 .full-queue-card.is-next .full-queue-num {
-  background: var(--accent-amber);
+  background: #f59e0b;
+  border-color: #fde047;
   color: #090d1a;
 }
 
+.next-up-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #090d1a;
+  font-size: 11px;
+  font-weight: 800;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
 .full-queue-thumb {
-  width: 88px;
-  height: 52px;
-  border-radius: 8px;
+  width: 96px;
+  height: 56px;
+  border-radius: 10px;
   object-fit: cover;
   background: #0b1020;
   flex-shrink: 0;
@@ -1012,9 +1079,10 @@ body.mode-tv .btn-glass {
 }
 
 .full-queue-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.35;
+  color: #f8fafc;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1022,16 +1090,49 @@ body.mode-tv .btn-glass {
 }
 
 .full-queue-meta {
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  margin-top: 3px;
+  font-size: 13px;
+  color: #cbd5e1;
+  margin-top: 4px;
 }
 
 .full-queue-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.btn-queue-priority {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1.5px solid rgba(245, 158, 11, 0.65);
+  color: #fde047;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.btn-queue-priority:hover {
+  background: rgba(245, 158, 11, 0.35);
+}
+
+.btn-queue-delete {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1.5px solid rgba(239, 68, 68, 0.5);
+  color: #fca5a5;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.btn-queue-delete:hover {
+  background: rgba(239, 68, 68, 0.34);
+  color: #ffffff;
 }
 
 .search-box-wrap {
