@@ -114,8 +114,9 @@ function getLanAddresses() {
   return addresses;
 }
 
-// ---------- Search Cache ----------
+// ---------- Search Cache & In-Flight Deduplication ----------
 const searchCache = new Map();
+const inFlightSearches = new Map();
 const CACHE_TTL_MS = 60 * 60 * 1000; // 60 minutes
 
 function getCached(key) {
@@ -257,40 +258,53 @@ async function searchYouTube(query, limit = 24) {
   const cached = getCached(cacheKey);
   if (cached) return cached;
 
-  let results = [];
-  if (YOUTUBE_API_KEY) {
-    try {
-      results = await searchYouTubeApi(query, limit);
-    } catch (err) {
-      console.warn('[YouTube API] Falling back:', err.message);
+  if (inFlightSearches.has(cacheKey)) {
+    return inFlightSearches.get(cacheKey);
+  }
+
+  const promise = (async () => {
+    let results = [];
+    if (YOUTUBE_API_KEY) {
+      try {
+        results = await searchYouTubeApi(query, limit);
+      } catch (err) {
+        console.warn('[YouTube API] Falling back:', err.message);
+      }
     }
-  }
 
-  if (!results.length) {
-    try {
-      results = await searchYouTubeInnerTube(query, limit);
-    } catch (err) {
-      console.warn('[InnerTube] Falling back to yt-search:', err.message);
+    if (!results.length) {
+      try {
+        results = await searchYouTubeInnerTube(query, limit);
+      } catch (err) {
+        console.warn('[InnerTube] Falling back to yt-search:', err.message);
+      }
     }
-  }
 
-  if (!results.length) {
-    const r = await yts(query);
-    results = (r.videos || []).slice(0, limit).map((v) => ({
-      id: `yt:${v.videoId}`,
-      source: 'youtube',
-      videoId: v.videoId,
-      title: v.title,
-      artist: v.author?.name || 'YouTube Karaoke',
-      duration: v.timestamp || '',
-      seconds: v.seconds || 0,
-      views: v.views || 0,
-      thumbnail: `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`
-    }));
-  }
+    if (!results.length) {
+      const r = await yts(query);
+      results = (r.videos || []).slice(0, limit).map((v) => ({
+        id: `yt:${v.videoId}`,
+        source: 'youtube',
+        videoId: v.videoId,
+        title: v.title,
+        artist: v.author?.name || 'YouTube Karaoke',
+        duration: v.timestamp || '',
+        seconds: v.seconds || 0,
+        views: v.views || 0,
+        thumbnail: `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`
+      }));
+    }
 
-  setCached(cacheKey, results);
-  return results;
+    setCached(cacheKey, results);
+    return results;
+  })();
+
+  inFlightSearches.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightSearches.delete(cacheKey);
+  }
 }
 
 // Curated karaoke categories for instant home discovery
@@ -390,8 +404,12 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: '*' },
-  pingInterval: 10000,
-  pingTimeout: 15000
+  pingInterval: 15000,
+  pingTimeout: 30000,
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 2 * 60 * 1000,
+    skipMiddlewares: true
+  }
 });
 
 app.use(cors());
@@ -799,14 +817,21 @@ io.on('connection', (socket) => {
       }
     }
 
+    const name = String(deviceName || 'Thiết bị').slice(0, 30);
+    const nextRole = role || 'ipad';
+    const existing = room.devices.get(socket.id);
+    const unchanged = existing && existing.name === name && existing.role === nextRole && currentRoomCode === code;
+
     currentRoomCode = code;
-    const room = getOrCreateRoom(code);
-    room.devices.set(socket.id, {
-      name: String(deviceName || 'Thiết bị').slice(0, 30),
-      role: role || 'ipad'
-    });
+    room.devices.set(socket.id, { name, role: nextRole });
     socket.join(`room:${code}`);
-    broadcastRoom(room);
+
+    // If re-syncing the exact same device, reply only to that device so the TV isn't disturbed while singing
+    if (unchanged) {
+      socket.emit('room:state', serializeRoom(room));
+    } else {
+      broadcastRoom(room);
+    }
   });
 
   socket.on('queue:add', ({ song, priority = false, addedBy } = {}) => {

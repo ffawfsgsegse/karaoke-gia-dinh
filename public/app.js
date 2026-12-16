@@ -231,17 +231,39 @@
     }
   }
 
-  // ---------- Socket.IO Real-Time Connection (Resilient Auto-Reconnect + Keep-Alive) ----------
+  // ---------- Socket.IO Real-Time Connection (Resilient Auto-Reconnect + Action Queue + Keep-Alive) ----------
   const socket = io({
     reconnection: true,
     reconnectionAttempts: Infinity,
-    reconnectionDelay: 1000,
-    reconnectionDelayMax: 5000,
-    timeout: 15000,
-    transports: ['websocket', 'polling']
+    reconnectionDelay: 800,
+    reconnectionDelayMax: 4000,
+    randomizationFactor: 0.3,
+    timeout: 20000
   });
 
-  function joinCurrentRoom() {
+  const pendingEmitQueue = [];
+  let disconnectBadgeTimer = null;
+  let lastQrRoomKey = '';
+
+  // Resilient emit: if Wi-Fi briefly flickers when user taps a button, queue and deliver immediately on reconnect
+  function safeEmit(event, payload) {
+    if (socket.connected) {
+      socket.emit(event, payload);
+    } else {
+      pendingEmitQueue.push({ event, payload });
+      if (pendingEmitQueue.length > 20) pendingEmitQueue.shift();
+      try { socket.connect(); } catch {}
+    }
+  }
+
+  function flushPendingEmits() {
+    while (pendingEmitQueue.length && socket.connected) {
+      const next = pendingEmitQueue.shift();
+      socket.emit(next.event, next.payload);
+    }
+  }
+
+  function joinCurrentRoom(forceQr = false) {
     localStorage.setItem('karaoke_room', state.roomCode);
     localStorage.setItem('karaoke_device', state.deviceName);
     socket.emit('room:join', {
@@ -250,7 +272,11 @@
       role: state.mode
     });
     updateConnectionBadge(socket.connected);
-    refreshQrCodes();
+    const qrKey = `${state.serverInfo?.publicUrl || ''}|${state.roomCode}`;
+    if (forceQr || qrKey !== lastQrRoomKey) {
+      lastQrRoomKey = qrKey;
+      refreshQrCodes();
+    }
   }
 
   function ensureConnected() {
@@ -266,15 +292,24 @@
   }
 
   function updateConnectionBadge(connected) {
-    const devCount = state.room.devices?.length || 1;
-    el.connectionBadge.textContent = connected
-      ? `Phòng: ${state.roomCode} • ${devCount} thiết bị`
-      : `Phòng: ${state.roomCode} • Đang tự kết nối lại...`;
+    clearTimeout(disconnectBadgeTimer);
     el.tvQrRoomCode.textContent = state.roomCode;
+    if (connected) {
+      const devCount = state.room.devices?.length || 1;
+      el.connectionBadge.textContent = `Phòng: ${state.roomCode} • ${devCount} thiết bị`;
+    } else {
+      // Wait 3.5s before showing reconnecting badge so brief 0.5s Wi-Fi blips feel completely seamless
+      disconnectBadgeTimer = setTimeout(() => {
+        if (!socket.connected) {
+          el.connectionBadge.textContent = `Phòng: ${state.roomCode} • Đang tự kết nối lại...`;
+        }
+      }, 3500);
+    }
   }
 
   socket.on('connect', () => {
-    joinCurrentRoom();
+    joinCurrentRoom(false);
+    setTimeout(flushPendingEmits, 150);
   });
 
   socket.on('disconnect', () => {
@@ -299,12 +334,12 @@
     if (!socket.connected) {
       try { socket.connect(); } catch {}
     }
-  }, 20000);
+  }, 15000);
 
-  // Keep Render free server awake while TV or Yuho app stays open (every 4 minutes)
+  // Keep Render free server awake continuously while TV or Yuho stays open (every 3 minutes)
   setInterval(() => {
-    fetch('/api/ping', { cache: 'no-store' }).catch(() => {});
-  }, 4 * 60 * 1000);
+    fetch('/api/ping', { cache: 'no-store', keepalive: true }).catch(() => {});
+  }, 3 * 60 * 1000);
 
   socket.on('room:state', (roomState) => {
     state.room = roomState;
@@ -450,11 +485,11 @@
     el.unlockOverlay.classList.add('hidden');
     el.errorOverlay.classList.add('hidden');
 
-    // Case 1: Player is already ready -> switch smoothly via loadVideoById
+    // Case 1: Player is already ready -> switch smoothly via loadVideoById (480p fast-start ABR prevents stutter on Wi-Fi)
     if (state.ytPlayer && state.ytPlayerReady && typeof state.ytPlayer.loadVideoById === 'function') {
       try {
         state.pendingYtVideoId = null;
-        state.ytPlayer.loadVideoById({ videoId, startSeconds: 0, suggestedQuality: 'hd720' });
+        state.ytPlayer.loadVideoById({ videoId, startSeconds: 0, suggestedQuality: 'large' });
         applyVolumeAndRate();
         scheduleAutoplayCheck();
         return;
@@ -511,7 +546,7 @@
           if (state.pendingYtVideoId && state.pendingYtVideoId !== state.ytInitialVideoId) {
             const nextVid = state.pendingYtVideoId;
             state.pendingYtVideoId = null;
-            ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0, suggestedQuality: 'hd720' });
+            ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0, suggestedQuality: 'large' });
           } else if (state.room.playback?.isPlaying) {
             ev.target.playVideo();
           }
@@ -1277,14 +1312,14 @@
     el.connectModal.classList.remove('hidden');
   });
 
-  // Transport Controls
-  el.btnPlayPause.addEventListener('click', () => socket.emit('player:togglePlay'));
-  el.btnNext.addEventListener('click', () => socket.emit('player:next'));
-  el.btnReplay.addEventListener('click', () => socket.emit('player:replay'));
-  el.btnMute.addEventListener('click', () => socket.emit('player:mute'));
+  // Transport Controls (buffered via safeEmit so no tap is ever lost during brief Wi-Fi blips)
+  el.btnPlayPause.addEventListener('click', () => safeEmit('player:togglePlay'));
+  el.btnNext.addEventListener('click', () => safeEmit('player:next'));
+  el.btnReplay.addEventListener('click', () => safeEmit('player:replay'));
+  el.btnMute.addEventListener('click', () => safeEmit('player:mute'));
 
   el.volumeSlider.addEventListener('input', (e) => {
-    socket.emit('player:volume', { volume: Number(e.target.value) });
+    safeEmit('player:volume', { volume: Number(e.target.value) });
   });
 
   el.seekSlider.addEventListener('pointerdown', () => {
@@ -1347,7 +1382,7 @@
   el.btnBackToBrowse.addEventListener('click', () => setRightView('browse'));
 
   el.fullQueueNowBody.addEventListener('click', (e) => {
-    if (e.target.closest('#btnFullQueueNext')) socket.emit('player:next');
+    if (e.target.closest('#btnFullQueueNext')) safeEmit('player:next');
   });
 
   // Queue Actions (Event Delegation for both left & full right queue)
@@ -1355,9 +1390,9 @@
     const playBtn = e.target.closest('[data-q-play]');
     const topBtn = e.target.closest('[data-q-top]');
     const delBtn = e.target.closest('[data-q-del]');
-    if (playBtn) socket.emit('queue:playQueuedNow', { uid: playBtn.dataset.qPlay });
-    else if (topBtn) socket.emit('queue:prioritize', { uid: topBtn.dataset.qTop });
-    else if (delBtn) socket.emit('queue:remove', { uid: delBtn.dataset.qDel });
+    if (playBtn) safeEmit('queue:playQueuedNow', { uid: playBtn.dataset.qPlay });
+    else if (topBtn) safeEmit('queue:prioritize', { uid: topBtn.dataset.qTop });
+    else if (delBtn) safeEmit('queue:remove', { uid: delBtn.dataset.qDel });
   }
 
   el.queueList.addEventListener('click', handleQueueListClick);
@@ -1479,9 +1514,17 @@
     if (!song) return;
 
     if (action === 'pick') {
-      socket.emit('queue:add', { song, priority: false, addedBy: state.deviceName });
+      safeEmit('queue:add', { song, priority: false, addedBy: state.deviceName });
+      const orig = btn.textContent;
+      if (btn.classList.contains('btn-pick')) {
+        btn.textContent = '✓ Đã chọn';
+        setTimeout(() => { btn.textContent = orig; }, 900);
+      }
     } else if (action === 'priority') {
-      socket.emit('queue:add', { song, priority: true, addedBy: state.deviceName });
+      safeEmit('queue:add', { song, priority: true, addedBy: state.deviceName });
+      const orig = btn.textContent;
+      btn.textContent = '✓ Đã ưu tiên';
+      setTimeout(() => { btn.textContent = orig; }, 900);
     } else if (action === 'fav') {
       toggleFavorite(song);
     } else if (action === 'playlist') {
