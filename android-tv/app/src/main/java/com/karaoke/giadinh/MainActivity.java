@@ -191,23 +191,34 @@ public class MainActivity extends Activity {
         rootLayout.addView(splashOverlay);
 
         webView.loadUrl(KARAOKE_TV_URL);
+        startAutoLaunchService();
         maybePromptAutoStartPermission();
     }
 
+    private void startAutoLaunchService() {
+        Intent svc = new Intent(this, AutoLaunchService.class);
+        svc.putExtra(AutoLaunchService.EXTRA_LAUNCH_NOW, false);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(svc);
+            } else {
+                startService(svc);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private void maybePromptAutoStartPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return;
         if (Settings.canDrawOverlays(this)) return;
-        SharedPreferences prefs = getSharedPreferences("karaoke_tv_prefs", MODE_PRIVATE);
-        if (prefs.getBoolean("asked_overlay_perm", false)) return;
-        prefs.edit().putBoolean("asked_overlay_perm", true).apply();
 
         handler.postDelayed(() -> {
-            if (isFinishing()) return;
+            if (isFinishing() || Settings.canDrawOverlays(this)) return;
             try {
                 new AlertDialog.Builder(this)
-                        .setTitle("Tự mở Karaoke khi bật TV")
-                        .setMessage("Để TV tự động mở Karaoke Gia Đình mỗi lần khởi động TV, bạn hãy bấm 'Cho phép' rồi bật công tắc cho Karaoke Gia Đình (chỉ làm 1 lần).")
-                        .setPositiveButton("Cho phép", (d, w) -> {
+                        .setTitle("Cấp quyền tự mở Karaoke khi bật TV")
+                        .setMessage("Để TV tự động mở thẳng Karaoke Gia Đình mỗi khi bật nguồn điện hoặc bấm remote, hãy bấm 'Mở cài đặt' → bật cho phép 'Hiển thị trên ứng dụng khác' cho Karaoke Gia Đình (chỉ làm 1 lần).")
+                        .setPositiveButton("Mở cài đặt", (d, w) -> {
                             try {
                                 Intent intent = new Intent(
                                         Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -229,7 +240,7 @@ public class MainActivity extends Activity {
                         .show();
             } catch (Exception ignored) {
             }
-        }, 2500);
+        }, 2000);
     }
 
     private void scheduleRetry() {
