@@ -40,9 +40,12 @@
 
   // ---------- Application State ----------
   const urlParams = new URLSearchParams(window.location.search);
+  const savedMode = localStorage.getItem('karaoke_mode');
   const initialMode = ['ipad', 'tv', 'remote'].includes(urlParams.get('mode'))
     ? urlParams.get('mode')
-    : 'ipad';
+    : ['ipad', 'tv', 'remote'].includes(savedMode)
+      ? savedMode
+      : 'ipad';
   const initialRoom = (urlParams.get('room') || localStorage.getItem('karaoke_room') || 'HOME')
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '')
@@ -281,6 +284,7 @@
     const prevMode = state.mode;
     const wasPlayer = prevMode === 'ipad' || prevMode === 'tv';
     state.mode = newMode;
+    localStorage.setItem('karaoke_mode', newMode);
     document.body.classList.remove('mode-ipad', 'mode-tv', 'mode-remote');
     document.body.classList.add(`mode-${newMode}`);
     el.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
