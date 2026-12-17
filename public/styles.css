@@ -1568,10 +1568,28 @@ body.mode-tv .btn-glass {
 /* =====================================================================
    MODE: TV FULLSCREEN THEATER (body.mode-tv)
    ===================================================================== */
+body.mode-tv {
+  background: #000000 !important;
+}
+
 body.mode-tv .topbar,
 body.mode-tv .library-column,
 body.mode-tv .queue-panel {
   display: none !important;
+}
+
+body.mode-tv .player-viewport {
+  background: #000000 !important;
+}
+
+body.mode-tv #ytPlayerContainer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform-origin: center center;
+  will-change: transform;
 }
 
 body.mode-tv .app-shell {

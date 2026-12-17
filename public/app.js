@@ -372,6 +372,29 @@
     else updateFavoriteButtons();
   });
 
+  // Scale TV YouTube iframe to crisp 480p physical pixels (prevents Android TV WebView
+  // from auto-upgrading to heavy 1080p60/4K VP9 streams that stutter every 3-4 seconds)
+  function applyTvVideoScale() {
+    if (state.mode !== 'tv') {
+      el.ytPlayerContainer.style.width = '';
+      el.ytPlayerContainer.style.height = '';
+      el.ytPlayerContainer.style.transform = '';
+      return;
+    }
+    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    // Target ~854x480 physical pixels so YouTube serves lightweight, smooth 480p H.264
+    const targetW = Math.max(426, Math.round(854 / dpr));
+    const targetH = Math.max(240, Math.round(480 / dpr));
+    const scale = Math.min(vw / targetW, vh / targetH);
+    el.ytPlayerContainer.style.width = `${targetW}px`;
+    el.ytPlayerContainer.style.height = `${targetH}px`;
+    el.ytPlayerContainer.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
+  }
+
+  window.addEventListener('resize', applyTvVideoScale);
+
   // ---------- Mode Switching (iPad / TV / Remote) ----------
   function setMode(newMode, { userTriggered = false } = {}) {
     const prevMode = state.mode;
@@ -381,6 +404,7 @@
     document.body.classList.remove('mode-ipad', 'mode-tv', 'mode-remote');
     document.body.classList.add(`mode-${newMode}`);
     el.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
+    applyTvVideoScale();
 
     if (newMode === 'remote') {
       stopAllLocalMedia();
@@ -562,9 +586,8 @@
             el.errorOverlay.classList.add('hidden');
             clearTimeout(state.autoplayCheckTimer);
             clearTimeout(state.bufferingWatchdog);
-            wakeTvHud();
           } else if (ev.data === YTState.BUFFERING) {
-            // If Wi-Fi hiccups and YouTube gets stuck buffering > 12s, gently nudge playback
+            // If Wi-Fi hiccups and YouTube gets stuck buffering > 15s, gently nudge playback
             clearTimeout(state.bufferingWatchdog);
             state.bufferingWatchdog = setTimeout(() => {
               if (!isPlayerMode() || !state.room.playback?.isPlaying || !state.ytPlayer) return;
@@ -575,7 +598,7 @@
                   state.ytPlayer.playVideo();
                 }
               } catch {}
-            }, 12000);
+            }, 15000);
           } else if (ev.data === YTState.ENDED) {
             clearTimeout(state.bufferingWatchdog);
             if (isPlayerMode() && state.room.currentSong) {
@@ -805,7 +828,7 @@
     });
   });
 
-  // Periodic Progress Polling & Broadcast (every 1s on Player)
+  // Periodic Progress Polling & Broadcast (every 3s on Player to keep TV CPU ultra-light)
   setInterval(() => {
     if (!isPlayerMode() || !state.room.currentSong) return;
     let cur = 0;
@@ -829,14 +852,14 @@
       }
     }
 
-    if (!state.isSeeking) {
+    if (state.mode !== 'tv' && !state.isSeeking) {
       updateProgressUI(cur, dur);
     }
 
     if (dur > 0) {
       socket.emit('player:syncProgress', { currentTime: cur, duration: dur, isPlaying: playing });
     }
-  }, 2000);
+  }, 3000);
 
   function updateProgressUI(cur, dur) {
     el.timeCurrent.textContent = formatTime(cur);
