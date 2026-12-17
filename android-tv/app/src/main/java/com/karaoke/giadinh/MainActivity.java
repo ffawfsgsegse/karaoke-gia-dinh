@@ -74,10 +74,12 @@ public class MainActivity extends Activity {
         rootLayout.setBackgroundColor(Color.parseColor("#070b16"));
         setContentView(rootLayout);
 
-        // 1. Setup Hardware-Accelerated WebView for Android TV
+        // 1. Setup Direct Hardware Overlay WebView for Android TV
+        // NOTE: Do NOT call setLayerType(LAYER_TYPE_HARDWARE) on the WebView itself —
+        // android:hardwareAccelerated="true" in Manifest already enables direct SurfaceView
+        // video overlay without allocating an extra offscreen GPU texture buffer!
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#070b16"));
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setBackgroundColor(Color.BLACK);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         }

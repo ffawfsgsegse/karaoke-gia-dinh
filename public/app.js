@@ -372,29 +372,6 @@
     else updateFavoriteButtons();
   });
 
-  // Scale TV YouTube iframe to crisp 480p physical pixels (prevents Android TV WebView
-  // from auto-upgrading to heavy 1080p60/4K VP9 streams that stutter every 3-4 seconds)
-  function applyTvVideoScale() {
-    if (state.mode !== 'tv') {
-      el.ytPlayerContainer.style.width = '';
-      el.ytPlayerContainer.style.height = '';
-      el.ytPlayerContainer.style.transform = '';
-      return;
-    }
-    const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
-    const vw = window.innerWidth || 1280;
-    const vh = window.innerHeight || 720;
-    // Target ~854x480 physical pixels so YouTube serves lightweight, smooth 480p H.264
-    const targetW = Math.max(426, Math.round(854 / dpr));
-    const targetH = Math.max(240, Math.round(480 / dpr));
-    const scale = Math.min(vw / targetW, vh / targetH);
-    el.ytPlayerContainer.style.width = `${targetW}px`;
-    el.ytPlayerContainer.style.height = `${targetH}px`;
-    el.ytPlayerContainer.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(4)})`;
-  }
-
-  window.addEventListener('resize', applyTvVideoScale);
-
   // ---------- Mode Switching (iPad / TV / Remote) ----------
   function setMode(newMode, { userTriggered = false } = {}) {
     const prevMode = state.mode;
@@ -404,7 +381,6 @@
     document.body.classList.remove('mode-ipad', 'mode-tv', 'mode-remote');
     document.body.classList.add(`mode-${newMode}`);
     el.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === newMode));
-    applyTvVideoScale();
 
     if (newMode === 'remote') {
       stopAllLocalMedia();
@@ -558,7 +534,8 @@
         rel: 0,
         modestbranding: 1,
         fs: 1,
-        iv_load_policy: 3
+        iv_load_policy: 3,
+        vq: 'large'
       },
       events: {
         onReady: (ev) => {
@@ -859,7 +836,7 @@
     if (dur > 0) {
       socket.emit('player:syncProgress', { currentTime: cur, duration: dur, isPlaying: playing });
     }
-  }, 3000);
+  }, 4000);
 
   function updateProgressUI(cur, dur) {
     el.timeCurrent.textContent = formatTime(cur);

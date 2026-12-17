@@ -1582,14 +1582,12 @@ body.mode-tv .player-viewport {
   background: #000000 !important;
 }
 
+/* Native 1:1 full-screen container (no CSS transform/will-change) so Android TV promotes video to direct Hardware Overlay */
 body.mode-tv #ytPlayerContainer {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  right: auto;
-  bottom: auto;
-  transform-origin: center center;
-  will-change: transform;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 body.mode-tv .app-shell {
