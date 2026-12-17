@@ -817,6 +817,7 @@ io.on('connection', (socket) => {
       }
     }
 
+    const room = getOrCreateRoom(code);
     const name = String(deviceName || 'Thiết bị').slice(0, 30);
     const nextRole = role || 'ipad';
     const existing = room.devices.get(socket.id);
@@ -1071,6 +1072,14 @@ app.get('/apk', (_req, res) => {
 // Fallback to index.html for SPA/deep links
 app.get('*', (_req, res) => {
   res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+// Prevent any unexpected single-request error from crashing the server process
+process.on('uncaughtException', (err) => {
+  console.error('[Process] Uncaught exception:', err);
+});
+process.on('unhandledRejection', (err) => {
+  console.error('[Process] Unhandled rejection:', err);
 });
 
 server.listen(PORT, HOST, () => {
