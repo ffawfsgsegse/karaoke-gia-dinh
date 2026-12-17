@@ -55,6 +55,7 @@ public class AutoLaunchService extends Service {
     }
 
     private void launchKaraoke() {
+        if (MainActivity.isForeground) return;
         Intent launch = new Intent(this, MainActivity.class);
         launch.addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK

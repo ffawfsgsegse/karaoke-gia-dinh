@@ -3,9 +3,11 @@ package com.karaoke.giadinh;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,6 +15,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -21,6 +24,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -30,9 +34,18 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 public class MainActivity extends Activity {
 
-    private static final String KARAOKE_TV_URL = "https://karaoke-gia-dinh.onrender.com/tv";
+    public static volatile boolean isForeground = false;
+
+    private static final String ALLOWED_HOST = "karaoke-gia-dinh.onrender.com";
+    private static final String KARAOKE_TV_URL = "https://" + ALLOWED_HOST + "/tv";
+    private static final String HEALTH_PING_URL = "https://" + ALLOWED_HOST + "/api/ping";
 
     private FrameLayout rootLayout;
     private WebView webView;
@@ -43,7 +56,10 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastBackPressMs = 0L;
-    private boolean pageLoadedOnce = false;
+    private volatile boolean destroyed = false;
+    private volatile boolean isProbing = false;
+    private volatile boolean mainPageHealthy = false;
+    private int probeAttempt = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -58,7 +74,7 @@ public class MainActivity extends Activity {
         rootLayout.setBackgroundColor(Color.parseColor("#070b16"));
         setContentView(rootLayout);
 
-        // 1. Setup WebView for Karaoke TV (Hardware-accelerated H.264 decoding)
+        // 1. Setup Hardware-Accelerated WebView for Android TV
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#070b16"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -70,7 +86,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // Allow cookies & third-party YouTube embed cookies (prevents YouTube Error 5)
+        // Enable cookies & third-party YouTube embed cookies (prevents YouTube Error 5)
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -88,16 +104,62 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         }
-        // Keep the TV's native Android WebView User-Agent so YouTube serves
-        // hardware-accelerated H.264 video instead of heavy desktop AV1/VP9 streams!
 
         webView.setWebViewClient(new WebViewClient() {
+            // DOMAIN LOCK: Never let the TV navigate away to Render login or any external website!
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && request != null && request.getUrl() != null) {
+                    if (request.isForMainFrame()) {
+                        String host = request.getUrl().getHost();
+                        if (host == null || !host.equalsIgnoreCase(ALLOWED_HOST)) {
+                            return true; // Block external top-level navigation
+                        }
+                    }
+                }
+                return false;
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url != null) {
+                    Uri u = Uri.parse(url);
+                    String host = u.getHost();
+                    if (host == null || !host.equalsIgnoreCase(ALLOWED_HOST)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.contains("karaoke-gia-dinh.onrender.com")) {
-                    pageLoadedOnce = true;
-                    splashOverlay.setVisibility(View.GONE);
+                if (url != null && url.contains(ALLOWED_HOST) && !isProbing) {
+                    // Verify the loaded page is actually Karaoke Gia Dinh (not a gateway error)
+                    view.evaluateJavascript(
+                            "(function(){return document.title && document.title.indexOf('Karaoke') !== -1;})()",
+                            value -> {
+                                if ("true".equals(value)) {
+                                    mainPageHealthy = true;
+                                    splashOverlay.setVisibility(View.GONE);
+                                } else {
+                                    recoverWithHealthProbe("Máy chủ đang khởi động lại... Tự kết nối sau vài giây");
+                                }
+                            }
+                    );
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
+                super.onReceivedHttpError(view, request, errorResponse);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request != null && request.isForMainFrame()) {
+                    int code = errorResponse != null ? errorResponse.getStatusCode() : 502;
+                    if (code >= 400) {
+                        recoverWithHealthProbe("Máy chủ đang đánh thức (HTTP " + code + ")... Vui lòng chờ");
+                    }
                 }
             }
 
@@ -105,7 +167,7 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 super.onReceivedError(view, request, error);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && request != null && request.isForMainFrame()) {
-                    scheduleRetry();
+                    recoverWithHealthProbe("Đang chờ Wi-Fi ổn định để kết nối Karaoke...");
                 }
             }
 
@@ -113,14 +175,13 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
                 super.onReceivedError(view, errorCode, description, failingUrl);
-                if (failingUrl != null && failingUrl.contains("karaoke-gia-dinh.onrender.com")) {
-                    scheduleRetry();
+                if (failingUrl != null && failingUrl.contains(ALLOWED_HOST)) {
+                    recoverWithHealthProbe("Đang chờ Wi-Fi ổn định để kết nối Karaoke...");
                 }
             }
 
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-                // Auto-recover cleanly if Android TV ever reclaims WebView memory after hours of idle
                 recreate();
                 return true;
             }
@@ -159,7 +220,7 @@ public class MainActivity extends Activity {
 
         rootLayout.addView(webView);
 
-        // 2. Friendly Native Loading Splash (handles Render free cold start smoothly)
+        // 2. Native Loading Splash (stays up until BOTH TV Wi-Fi AND Render server return 200 OK)
         splashOverlay = new LinearLayout(this);
         splashOverlay.setOrientation(LinearLayout.VERTICAL);
         splashOverlay.setGravity(Gravity.CENTER);
@@ -172,15 +233,15 @@ public class MainActivity extends Activity {
         TextView title = new TextView(this);
         title.setText("KARAOKE GIA ĐÌNH");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(34f);
+        title.setTextSize(36f);
         title.setGravity(Gravity.CENTER);
 
         splashStatus = new TextView(this);
-        splashStatus.setText("Đang khởi động máy chủ Karaoke... Vui lòng chờ giây lát");
-        splashStatus.setTextColor(Color.parseColor("#cbd5e1"));
-        splashStatus.setTextSize(17f);
+        splashStatus.setText("Đang kết nối Wi-Fi và máy chủ Karaoke...");
+        splashStatus.setTextColor(Color.parseColor("#e2e8f0"));
+        splashStatus.setTextSize(18f);
         splashStatus.setGravity(Gravity.CENTER);
-        splashStatus.setPadding(32, 18, 32, 28);
+        splashStatus.setPadding(40, 20, 40, 30);
 
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
@@ -190,9 +251,121 @@ public class MainActivity extends Activity {
         splashOverlay.addView(spinner);
         rootLayout.addView(splashOverlay);
 
-        webView.loadUrl(KARAOKE_TV_URL);
         startAutoLaunchService();
         maybePromptAutoStartPermission();
+        startHealthProbeAndLoad("Đang kết nối Wi-Fi và máy chủ Karaoke...");
+    }
+
+    private void recoverWithHealthProbe(String statusMsg) {
+        mainPageHealthy = false;
+        handler.post(() -> {
+            if (destroyed) return;
+            splashOverlay.setVisibility(View.VISIBLE);
+            splashStatus.setText(statusMsg);
+            try {
+                webView.stopLoading();
+                webView.loadUrl("about:blank");
+            } catch (Exception ignored) {
+            }
+            if (!isProbing) {
+                handler.postDelayed(() -> startHealthProbeAndLoad(statusMsg), 2500);
+            }
+        });
+    }
+
+    private boolean isNetworkAvailable() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            NetworkInfo active = cm.getActiveNetworkInfo();
+            return active != null && active.isConnected();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private void startHealthProbeAndLoad(String initialMsg) {
+        if (destroyed || isProbing) return;
+        isProbing = true;
+        probeAttempt = 0;
+
+        handler.post(() -> {
+            if (!destroyed) {
+                splashOverlay.setVisibility(View.VISIBLE);
+                splashStatus.setText(initialMsg);
+            }
+        });
+
+        new Thread(() -> {
+            while (!destroyed && isProbing) {
+                probeAttempt++;
+                if (!isNetworkAvailable()) {
+                    updateSplash("Đang chờ TV kết nối mạng Wi-Fi...");
+                    sleepQuietly(2000);
+                    continue;
+                }
+
+                if (probeAttempt > 1) {
+                    updateSplash("Đang đánh thức máy chủ Karaoke... (vui lòng chờ 10–30 giây)");
+                }
+
+                if (pingKaraokeServer()) {
+                    isProbing = false;
+                    updateSplash("Đã kết nối! Đang mở màn hình Karaoke...");
+                    handler.post(() -> {
+                        if (!destroyed && webView != null) {
+                            webView.loadUrl(KARAOKE_TV_URL);
+                        }
+                    });
+                    return;
+                }
+
+                sleepQuietly(3000);
+            }
+        }, "KaraokeHealthProbe").start();
+    }
+
+    private boolean pingKaraokeServer() {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(HEALTH_PING_URL);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false);
+            int code = conn.getResponseCode();
+            if (code == 200) {
+                BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) sb.append(line);
+                reader.close();
+                return sb.toString().contains("\"ok\":true");
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) {
+                try { conn.disconnect(); } catch (Exception ignored) {}
+            }
+        }
+        return false;
+    }
+
+    private void updateSplash(String msg) {
+        handler.post(() -> {
+            if (!destroyed && splashStatus != null) {
+                splashStatus.setText(msg);
+            }
+        });
+    }
+
+    private void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+        }
     }
 
     private void startAutoLaunchService() {
@@ -213,7 +386,7 @@ public class MainActivity extends Activity {
         if (Settings.canDrawOverlays(this)) return;
 
         handler.postDelayed(() -> {
-            if (isFinishing() || Settings.canDrawOverlays(this)) return;
+            if (destroyed || isFinishing() || Settings.canDrawOverlays(this)) return;
             try {
                 new AlertDialog.Builder(this)
                         .setTitle("Cấp quyền tự mở Karaoke khi bật TV")
@@ -240,19 +413,7 @@ public class MainActivity extends Activity {
                         .show();
             } catch (Exception ignored) {
             }
-        }, 2000);
-    }
-
-    private void scheduleRetry() {
-        if (pageLoadedOnce) return;
-        splashOverlay.setVisibility(View.VISIBLE);
-        splashStatus.setText("Máy chủ đang thức dậy... Tự kết nối lại sau 3 giây");
-        handler.removeCallbacksAndMessages(null);
-        handler.postDelayed(() -> {
-            if (!isFinishing() && !pageLoadedOnce) {
-                webView.loadUrl(KARAOKE_TV_URL);
-            }
-        }, 3000);
+        }, 2500);
     }
 
     private void enterImmersiveMode() {
@@ -268,9 +429,38 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        isForeground = true;
+        enterImmersiveMode();
+        if (webView != null && !isProbing) {
+            String curUrl = webView.getUrl();
+            if (!mainPageHealthy || curUrl == null || !curUrl.contains(ALLOWED_HOST)) {
+                startHealthProbeAndLoad("Đang kết nối lại máy chủ Karaoke...");
+            }
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        isForeground = false;
+        super.onPause();
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) enterImmersiveMode();
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            Toast.makeText(this, "Đang tải lại Karaoke Gia Đình...", Toast.LENGTH_SHORT).show();
+            recoverWithHealthProbe("Đang tải lại Karaoke Gia Đình...");
+            return true;
+        }
+        return super.onKeyDown(keyCode, event);
     }
 
     @Override
@@ -290,6 +480,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
+        isProbing = false;
+        isForeground = false;
         handler.removeCallbacksAndMessages(null);
         if (webView != null) {
             webView.destroy();
