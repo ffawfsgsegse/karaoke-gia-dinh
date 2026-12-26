@@ -375,6 +375,10 @@
 
   // ---------- Mode Switching (iPad / TV / Remote) ----------
   function setMode(newMode, { userTriggered = false } = {}) {
+    if (newMode === 'tv' && userTriggered) {
+      window.location.href = `/tv?room=${encodeURIComponent(state.roomCode)}`;
+      return;
+    }
     const prevMode = state.mode;
     const wasPlayer = prevMode === 'ipad' || prevMode === 'tv';
     state.mode = newMode;
@@ -481,7 +485,19 @@
     el.ytPlayerContainer.innerHTML = `<iframe src="${src}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
   }
 
+  // Lazy-load YouTube IFrame API ONLY when needed (NEVER loaded in Remote mode on Yuho!)
+  let ytApiRequested = false;
+  function loadYouTubeApiIfNeeded() {
+    if (ytApiRequested || (window.YT && window.YT.Player)) return;
+    ytApiRequested = true;
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.async = true;
+    document.head.appendChild(s);
+  }
+
   function ensureYouTubePlayer(videoId) {
+    loadYouTubeApiIfNeeded();
     el.ytPlayerContainer.classList.remove('hidden');
     el.unlockOverlay.classList.add('hidden');
     el.errorOverlay.classList.add('hidden');
@@ -1116,7 +1132,7 @@
             <div class="song-thumb-wrap" data-action="pick" data-idx="${idx}" title="Chọn hát bài này">
               ${
                 song.thumbnail
-                  ? `<img class="song-thumb" src="${escapeHtml(song.thumbnail)}" alt="" loading="lazy" />`
+                  ? `<img class="song-thumb" src="${escapeHtml(song.thumbnail)}" alt="" loading="lazy" decoding="async" />`
                   : `<div class="song-thumb-offline">${song.mediaType === 'audio' ? '🎵' : '🎬'}</div>`
               }
               ${sungCount > 0 ? `<span class="song-source-tag tag-frequent">${sungCount > 1 ? `⭐ ${sungCount} lần` : '⭐ Đã hát'}</span>` : isLocal ? `<span class="song-source-tag tag-local">Offline</span>` : ''}
@@ -1710,5 +1726,5 @@
   // ---------- Initialize App ----------
   setMode(state.mode);
   loadServerInfo();
-  fetchFavorites().then(() => loadTab('trending'));
+  loadTab('trending');
 })();

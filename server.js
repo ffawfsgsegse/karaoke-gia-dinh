@@ -475,7 +475,7 @@ app.get('/api/search', async (req, res) => {
     const rawQuery = String(req.query.q || '').trim();
     const mode = String(req.query.mode || 'karaoke');
     const source = String(req.query.source || 'all'); // all | youtube | local
-    const limit = Math.min(Number(req.query.limit) || 24, 40);
+    const limit = Math.min(Number(req.query.limit) || 14, 30);
 
     let localResults = [];
     if (source === 'all' || source === 'local') {
@@ -1027,14 +1027,14 @@ io.on('connection', (socket) => {
 
   socket.on('player:quality', ({ quality } = {}) => {
     if (!currentRoomCode) return;
-    const allowed = ['360p', '480p', '720p'];
+    const allowed = ['240p', '360p', '480p', '720p'];
     if (!allowed.includes(quality)) return;
     const room = getOrCreateRoom(currentRoomCode);
     room.playback.quality = quality;
     room.playback.updatedAt = Date.now();
     io.to(`room:${room.code}`).emit('player:command', { type: 'quality', quality });
     broadcastRoom(room);
-    const label = quality === '360p' ? '360p (Siêu mượt)' : quality === '480p' ? '480p (Mượt)' : '720p (Nét HD)';
+    const label = quality === '240p' ? '240p (Cực nhẹ)' : quality === '360p' ? '360p (Siêu mượt)' : quality === '480p' ? '480p (Mượt)' : '720p (HD)';
     io.to(`room:${room.code}`).emit('room:toast', { message: `📺 Chất lượng TV: ${label}` });
   });
 
@@ -1073,7 +1073,7 @@ io.on('connection', (socket) => {
 
 // Ultra-light dedicated TV endpoint with true viewport-based YouTube resolution cap
 const DEFAULT_FAMILY_ROOM = sanitizeRoomCode(process.env.DEFAULT_ROOM || 'GD88');
-const TV_VIEWPORT_WIDTHS = { '360p': '320', '480p': '426', '720p': '640' };
+const TV_VIEWPORT_WIDTHS = { '240p': '214', '360p': '320', '480p': '426', '720p': '640' };
 const tvHtmlTemplate = fs.readFileSync(path.join(PUBLIC_DIR, 'tv.html'), 'utf8');
 
 app.get('/tv', (req, res) => {

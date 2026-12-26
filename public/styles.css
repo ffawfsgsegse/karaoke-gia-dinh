@@ -35,8 +35,7 @@ html, body {
   height: 100%;
   background: var(--bg-deep);
   color: var(--text-primary);
-  font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   overflow: hidden;
 }
 
@@ -45,10 +44,7 @@ body {
   flex-direction: column;
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
-  background:
-    radial-gradient(circle at 15% 0%, rgba(147, 51, 234, 0.16), transparent 40%),
-    radial-gradient(circle at 85% 10%, rgba(236, 72, 153, 0.14), transparent 40%),
-    var(--bg-deep);
+  background: var(--bg-deep);
 }
 
 .hidden {
@@ -176,9 +172,7 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: 0 16px;
-  background: rgba(9, 13, 26, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #0b1022;
   border-bottom: 1px solid var(--border);
   z-index: 40;
 }
@@ -1748,6 +1742,11 @@ body.mode-tv .tv-qr-widget.qr-collapsed {
 /* =====================================================================
    MODE: REMOTE CONTROLLER (body.mode-remote)
    ===================================================================== */
+/* Hide progress slider in Remote mode (TV no longer wastes CPU polling timestamps) */
+body.mode-remote .progress-row {
+  display: none !important;
+}
+
 body.mode-remote .player-viewport {
   display: none !important;
 }
@@ -1873,8 +1872,7 @@ body.mode-tv.tv-playing .toast-container {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(4, 6, 14, 0.78);
-  backdrop-filter: blur(8px);
+  background: rgba(4, 6, 14, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;

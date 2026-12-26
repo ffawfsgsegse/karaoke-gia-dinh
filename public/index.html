@@ -12,12 +12,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preconnect" href="https://www.youtube.com" />
   <link rel="preconnect" href="https://i.ytimg.com" />
-  <link rel="preconnect" href="https://s.ytimg.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body class="mode-ipad">
@@ -187,11 +182,11 @@
             </div>
 
             <div class="transport-right">
-              <div class="quality-control" title="Chất lượng hình ảnh TV (360p mượt nhất)">
+              <div class="quality-control" title="Chất lượng hình ảnh TV (240p/360p cực mượt)">
                 <span class="quality-label">TV:</span>
+                <button class="quality-btn" data-quality="240p">240p</button>
                 <button class="quality-btn active" data-quality="360p">360p</button>
                 <button class="quality-btn" data-quality="480p">480p</button>
-                <button class="quality-btn" data-quality="720p">720p</button>
               </div>
               <div class="speed-control" title="Tốc độ nhạc">
                 <button class="speed-btn" data-rate="0.9">0.9x</button>
@@ -367,7 +362,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="https://www.youtube.com/iframe_api"></script>
   <script src="/app.js"></script>
 </body>
 </html>
