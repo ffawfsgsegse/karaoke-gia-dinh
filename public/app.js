@@ -917,7 +917,7 @@
       b.classList.toggle('active', Number(b.dataset.rate) === Number(playback.playbackRate || 1));
     });
     el.qualityBtns.forEach((b) => {
-      b.classList.toggle('active', b.dataset.quality === (playback.quality || '360p'));
+      b.classList.toggle('active', b.dataset.quality === (playback.quality || '240p'));
     });
 
     // Queue list (both Left compact panel & Right spacious full-height view)

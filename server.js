@@ -738,7 +738,7 @@ function getOrCreateRoom(rawCode) {
         currentTime: 0,
         duration: 0,
         playbackRate: 1,
-        quality: '360p',
+        quality: '240p',
         updatedAt: Date.now()
       },
       devices: new Map(), // socketId -> { name, role }
@@ -1079,8 +1079,8 @@ const tvHtmlTemplate = fs.readFileSync(path.join(PUBLIC_DIR, 'tv.html'), 'utf8')
 app.get('/tv', (req, res) => {
   const roomCode = sanitizeRoomCode(req.query.room || DEFAULT_FAMILY_ROOM);
   const room = rooms.get(roomCode);
-  const requestedQ = String(req.query.q || room?.playback?.quality || '360p');
-  const quality = TV_VIEWPORT_WIDTHS[requestedQ] ? requestedQ : '360p';
+  const requestedQ = String(req.query.q || room?.playback?.quality || '240p');
+  const quality = TV_VIEWPORT_WIDTHS[requestedQ] ? requestedQ : '240p';
   const viewportWidth = TV_VIEWPORT_WIDTHS[quality];
   const html = tvHtmlTemplate
     .replace(/__TV_VIEWPORT_WIDTH__/g, viewportWidth)

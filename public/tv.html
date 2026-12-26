@@ -135,10 +135,10 @@
       var overlayAction = null;
 
       function qualityToYtCode(q) {
-        if (q === '240p') return 'small';
+        if (q === '360p') return 'medium';
         if (q === '480p') return 'large';
         if (q === '720p') return 'hd720';
-        return 'medium'; // 360p
+        return 'small'; // 240p ultra-light default
       }
 
       var socket = io({
