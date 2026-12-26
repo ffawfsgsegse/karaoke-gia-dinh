@@ -125,6 +125,7 @@
     btnClearSearch: $('#btnClearSearch'),
     btnVoiceSearch: $('#btnVoiceSearch'),
     btnOpenSettings: $('#btnOpenSettings'),
+    autocompleteBox: $('#autocompleteBox'),
     searchSubbar: $('#searchSubbar'),
     subbarTitle: $('#subbarTitle'),
     btnResetSearch: $('#btnResetSearch'),
@@ -650,21 +651,140 @@
     } catch {}
   }
 
+  // ---------- Live Autocomplete Suggestions (0ms Family Top + Fast YouTube Vietnamese Suggest) ----------
+  let acTimer = null;
+  let acAbort = null;
+  let acFavSongs = [];
+
+  function hideAutocomplete() {
+    el.autocompleteBox.classList.add('hidden');
+    el.autocompleteBox.innerHTML = '';
+  }
+
+  function renderAutocomplete(query, ytSuggestions) {
+    const q = String(query || '').trim();
+    if (!q || document.activeElement !== el.searchInput) {
+      hideAutocomplete();
+      return;
+    }
+
+    const needle = normalizeVi(q);
+    acFavSongs = loadFamilyTopSongs()
+      .filter((s) => normalizeVi(s.title).includes(needle) || normalizeVi(s.artist).includes(needle))
+      .slice(0, 3);
+
+    const rows = [];
+    acFavSongs.forEach((song, i) => {
+      rows.push(`
+        <button type="button" class="ktv-ac-item is-fav" data-ac-fav="${i}">
+          <span class="ktv-ac-ico">⭐</span>
+          <span class="ktv-ac-text">${escapeHtml(song.title)}</span>
+          <span class="ktv-ac-tag">Bài tủ</span>
+        </button>
+      `);
+    });
+
+    (ytSuggestions || []).forEach((text) => {
+      rows.push(`
+        <button type="button" class="ktv-ac-item" data-ac-query="${escapeHtml(text)}">
+          <span class="ktv-ac-ico">🔍</span>
+          <span class="ktv-ac-text">${escapeHtml(text)}</span>
+        </button>
+      `);
+    });
+
+    if (!rows.length) {
+      hideAutocomplete();
+      return;
+    }
+
+    el.autocompleteBox.innerHTML = rows.join('');
+    el.autocompleteBox.classList.remove('hidden');
+  }
+
+  function scheduleAutocomplete(rawValue) {
+    clearTimeout(acTimer);
+    if (acAbort) {
+      try { acAbort.abort(); } catch {}
+      acAbort = null;
+    }
+    const q = String(rawValue || '').trim();
+    if (q.length < 2) {
+      hideAutocomplete();
+      return;
+    }
+
+    // Show instant 0ms family song matches immediately while fetching YouTube suggestions
+    renderAutocomplete(q, []);
+
+    acTimer = setTimeout(async () => {
+      try {
+        acAbort = new AbortController();
+        const res = await fetch(`/api/autocomplete?q=${encodeURIComponent(q)}`, { signal: acAbort.signal });
+        const data = await res.json();
+        if (el.searchInput.value.trim() === q) {
+          renderAutocomplete(q, data.suggestions || []);
+        }
+      } catch {}
+    }, 160);
+  }
+
   // ---------- Event Listeners ----------
   // Search
   el.searchForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    hideAutocomplete();
     el.searchInput.blur();
     performSearch(el.searchInput.value);
   });
 
   el.searchInput.addEventListener('input', () => {
-    el.btnClearSearch.classList.toggle('hidden', !el.searchInput.value.trim());
+    const val = el.searchInput.value;
+    el.btnClearSearch.classList.toggle('hidden', !val.trim());
+    scheduleAutocomplete(val);
+  });
+
+  el.searchInput.addEventListener('focus', () => {
+    if (el.searchInput.value.trim().length >= 2) {
+      scheduleAutocomplete(el.searchInput.value);
+    }
+  });
+
+  el.autocompleteBox.addEventListener('mousedown', (e) => {
+    // Prevent input blur before click fires
+    e.preventDefault();
+  });
+
+  el.autocompleteBox.addEventListener('click', (e) => {
+    const favBtn = e.target.closest('[data-ac-fav]');
+    if (favBtn) {
+      const song = acFavSongs[Number(favBtn.dataset.acFav)];
+      hideAutocomplete();
+      el.searchInput.blur();
+      if (song) openSongActionModal(song);
+      return;
+    }
+    const qBtn = e.target.closest('[data-ac-query]');
+    if (qBtn) {
+      const text = qBtn.dataset.acQuery;
+      el.searchInput.value = text;
+      el.btnClearSearch.classList.remove('hidden');
+      hideAutocomplete();
+      el.searchInput.blur();
+      performSearch(text);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.ktv-search-wrap')) {
+      hideAutocomplete();
+    }
   });
 
   el.btnClearSearch.addEventListener('click', () => {
     el.searchInput.value = '';
     el.btnClearSearch.classList.add('hidden');
+    hideAutocomplete();
     loadKaraokeHome();
   });
 

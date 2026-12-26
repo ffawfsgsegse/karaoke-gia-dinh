@@ -24,22 +24,26 @@
     <!-- LEFT COLUMN (~65%): Search Bar + 3-Column Song Grid + Bottom Red/White Tabs -->
     <section class="ktv-left">
       <!-- Top Search Bar (SmartK Red Border + Settings Gear) -->
-      <header class="ktv-search-bar">
-        <form id="searchForm" class="ktv-search-form" autocomplete="off">
-          <span class="ktv-search-ico">🔍</span>
-          <input
-            type="search"
-            id="searchInput"
-            class="ktv-search-input"
-            placeholder="TÌM BÀI HÁT / CA SĨ..."
-            enterkeyhint="search"
-          />
-          <button type="button" id="btnClearSearch" class="ktv-clear-btn hidden" title="Xóa tìm kiếm">✕</button>
-          <button type="button" id="btnVoiceSearch" class="ktv-voice-btn" title="Tìm bằng giọng nói tiếng Việt">🎙️</button>
-          <button type="submit" class="ktv-submit-btn">TÌM</button>
-        </form>
-        <button id="btnOpenSettings" class="ktv-settings-btn" title="Cài đặt, Chất lượng TV & Mã QR">⚙️</button>
-      </header>
+      <div class="ktv-search-wrap">
+        <header class="ktv-search-bar">
+          <form id="searchForm" class="ktv-search-form" autocomplete="off">
+            <span class="ktv-search-ico">🔍</span>
+            <input
+              type="search"
+              id="searchInput"
+              class="ktv-search-input"
+              placeholder="TÌM BÀI HÁT / CA SĨ..."
+              enterkeyhint="search"
+            />
+            <button type="button" id="btnClearSearch" class="ktv-clear-btn hidden" title="Xóa tìm kiếm">✕</button>
+            <button type="button" id="btnVoiceSearch" class="ktv-voice-btn" title="Tìm bằng giọng nói tiếng Việt">🎙️</button>
+            <button type="submit" class="ktv-submit-btn">TÌM</button>
+          </form>
+          <button id="btnOpenSettings" class="ktv-settings-btn" title="Cài đặt, Chất lượng TV & Mã QR">⚙️</button>
+        </header>
+        <!-- Live Autocomplete Dropdown -->
+        <div id="autocompleteBox" class="ktv-autocomplete hidden" role="listbox"></div>
+      </div>
 
       <!-- Search Results Sub-bar (shown only when actively searching) -->
       <div id="searchSubbar" class="ktv-subbar hidden">

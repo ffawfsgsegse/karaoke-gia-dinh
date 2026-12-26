@@ -470,6 +470,43 @@ app.get('/api/info', (req, res) => {
   });
 });
 
+app.get('/api/autocomplete', async (req, res) => {
+  const q = String(req.query.q || '').trim();
+  if (!q) return res.json({ suggestions: [] });
+  const cacheKey = `ac::${q.toLowerCase()}`;
+  const cached = getCached(cacheKey);
+  if (cached) return res.json({ suggestions: cached });
+
+  try {
+    const url = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=vi&gl=VN&q=${encodeURIComponent(q)}`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(3000)
+    });
+    if (!r.ok) return res.json({ suggestions: [] });
+    const data = await r.json();
+    const raw = Array.isArray(data?.[1]) ? data[1] : [];
+
+    // Deduplicate near-identical entries (keep clean readable Vietnamese suggestions)
+    const seen = new Set();
+    const cleaned = [];
+    for (const item of raw) {
+      const text = String(item || '').trim();
+      if (!text) continue;
+      const baseKey = normalizeText(text).replace(/\bkaraoke\b/g, '').replace(/\s+/g, ' ').trim();
+      if (!baseKey || seen.has(baseKey)) continue;
+      seen.add(baseKey);
+      cleaned.push(text);
+      if (cleaned.length >= 7) break;
+    }
+
+    setCached(cacheKey, cleaned);
+    res.json({ suggestions: cleaned });
+  } catch {
+    res.json({ suggestions: [] });
+  }
+});
+
 app.get('/api/search', async (req, res) => {
   try {
     const rawQuery = String(req.query.q || '').trim();

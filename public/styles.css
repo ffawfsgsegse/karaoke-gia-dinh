@@ -73,14 +73,93 @@ button {
 }
 
 /* Top Search Bar (SmartK Red Border + Red Gear Button) */
+.ktv-search-wrap {
+  position: relative;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
 .ktv-search-bar {
   display: flex;
   align-items: stretch;
   gap: 0;
   height: 58px;
-  flex-shrink: 0;
   background: var(--ktv-white);
   border: 3px solid var(--ktv-red);
+}
+
+.ktv-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Live Autocomplete Dropdown */
+.ktv-autocomplete {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 58px;
+  background: #ffffff;
+  border: 2px solid var(--ktv-red);
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.25);
+  max-height: 56vh;
+  overflow-y: auto;
+  z-index: 40;
+}
+
+.ktv-ac-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 14px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ktv-ac-item:last-child {
+  border-bottom: 0;
+}
+
+.ktv-ac-item:hover,
+.ktv-ac-item:active {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.ktv-ac-item.is-fav {
+  background: #fffbeb;
+}
+
+.ktv-ac-ico {
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.ktv-ac-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ktv-ac-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0f172a;
+  flex-shrink: 0;
 }
 
 .ktv-search-form {
