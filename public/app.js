@@ -153,6 +153,7 @@
     playPauseIcon: $('#playPauseIcon'),
     playPauseLabel: $('#playPauseLabel'),
     btnNext: $('#btnNext'),
+    qualityBtns: $$('.quality-btn'),
     speedBtns: $$('.speed-btn'),
     btnMute: $('#btnMute'),
     volumeSlider: $('#volumeSlider'),
@@ -899,6 +900,9 @@
     el.speedBtns.forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.rate) === Number(playback.playbackRate || 1));
     });
+    el.qualityBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.quality === (playback.quality || '360p'));
+    });
 
     // Queue list (both Left compact panel & Right spacious full-height view)
     el.queueCountBadge.textContent = queue.length;
@@ -1425,6 +1429,12 @@
   el.seekSlider.addEventListener('change', (e) => {
     state.isSeeking = false;
     socket.emit('player:seek', { seconds: Number(e.target.value) });
+  });
+
+  el.qualityBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      safeEmit('player:quality', { quality: btn.dataset.quality });
+    });
   });
 
   el.speedBtns.forEach((btn) => {

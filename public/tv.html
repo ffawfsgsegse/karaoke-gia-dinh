@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=__TV_VIEWPORT_WIDTH__" />
+  <title>Karaoke Gia Đình TV</title>
+  <link rel="preconnect" href="https://www.youtube.com" />
+  <link rel="preconnect" href="https://i.ytimg.com" />
+  <link rel="preconnect" href="https://s.ytimg.com" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: #000000;
+    }
+    #ytWrap, #ytWrap iframe, #localVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #000000;
+    }
+    .hidden { display: none !important; }
+
+    /* Idle Screen (only shown when no song is playing) */
+    #idleScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      padding: 20px;
+      background: #090d1a;
+    }
+    .idle-left {
+      max-width: 60%;
+    }
+    .idle-title {
+      font-size: clamp(18px, 5vw, 38px);
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #fde047;
+    }
+    .idle-sub {
+      font-size: clamp(11px, 2.6vw, 19px);
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .idle-status {
+      margin-top: 10px;
+      font-size: clamp(10px, 2.2vw, 15px);
+      color: #4ade80;
+      font-weight: 700;
+    }
+    .qr-card {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 8px;
+      border-radius: 10px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .qr-card img {
+      width: clamp(72px, 18vw, 150px);
+      height: clamp(72px, 18vw, 150px);
+      display: block;
+    }
+    .qr-card div {
+      margin-top: 4px;
+      font-size: clamp(9px, 1.9vw, 13px);
+      font-weight: 700;
+    }
+
+    /* Ultra-slim top banner shown ONLY for 4s when a new song starts */
+    #songBanner {
+      position: fixed;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #songBanner.fade-out {
+      opacity: 0;
+    }
+    .banner-pill {
+      background: rgba(9, 13, 26, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: clamp(9px, 2vw, 14px);
+      font-weight: 700;
+      max-width: 56%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .banner-pill b { color: #fde047; margin-right: 4px; }
+
+    /* Error / Unmute fallback */
+    #overlayMsg {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 11, 22, 0.92);
+      padding: 16px;
+      text-align: center;
+    }
+    .msg-box {
+      background: #161f38;
+      border: 1px solid rgba(168, 85, 247, 0.55);
+      border-radius: 12px;
+      padding: 16px 20px;
+      max-width: 85%;
+    }
+    .msg-box h3 {
+      font-size: clamp(13px, 3vw, 22px);
+      margin-bottom: 6px;
+    }
+    .msg-box p {
+      font-size: clamp(10px, 2.2vw, 15px);
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+    .msg-btn {
+      background: #a855f7;
+      color: #fff;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: clamp(10px, 2.2vw, 15px);
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="ytWrap" class="hidden"><div id="ytMount"></div></div>
+    <video id="localVideo" class="hidden" playsinline webkit-playsinline></video>
+  </div>
+
+  <!-- Minimal top song banner (auto-hides after 4s) -->
+  <div id="songBanner" class="hidden">
+    <div class="banner-pill"><b>ĐANG HÁT:</b><span id="bannerNow"></span></div>
+    <div class="banner-pill" id="bannerNextWrap"><b>TIẾP:</b><span id="bannerNext">Trống</span></div>
+  </div>
+
+  <!-- Clean Idle Screen -->
+  <div id="idleScreen">
+    <div class="idle-left">
+      <div class="idle-title">🎤 KARAOKE GIA ĐÌNH</div>
+      <div class="idle-sub">Mở ứng dụng trên máy tính bảng Yuho để chọn bài hát!</div>
+      <div class="idle-status" id="idleStatus">Phòng: __TV_ROOM__ • Đang kết nối...</div>
+    </div>
+    <div class="qr-card">
+      <img id="qrImg" alt="QR" />
+      <div>Phòng: <span id="qrRoom">__TV_ROOM__</span></div>
+    </div>
+  </div>
+
+  <!-- Minimal Overlay for Unmute / Error -->
+  <div id="overlayMsg" class="hidden">
+    <div class="msg-box">
+      <h3 id="overlayTitle">Chạm để bật âm thanh</h3>
+      <p id="overlayDesc">Bấm OK trên điều khiển TV để phát nhạc.</p>
+      <button id="overlayBtn" class="msg-btn">▶️ Tiếp tục</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const params = new URLSearchParams(window.location.search);
+      const ROOM_CODE = (params.get('room') || '__TV_ROOM__').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'GD88';
+      const CURRENT_QUALITY = params.get('q') || '__TV_QUALITY__';
+      const RESUME_SEC = Math.max(0, Number(params.get('t') || 0));
+
+      const ytWrap = document.getElementById('ytWrap');
+      const localVideo = document.getElementById('localVideo');
+      const idleScreen = document.getElementById('idleScreen');
+      const idleStatus = document.getElementById('idleStatus');
+      const qrImg = document.getElementById('qrImg');
+      const qrRoom = document.getElementById('qrRoom');
+      const songBanner = document.getElementById('songBanner');
+      const bannerNow = document.getElementById('bannerNow');
+      const bannerNext = document.getElementById('bannerNext');
+      const overlayMsg = document.getElementById('overlayMsg');
+      const overlayTitle = document.getElementById('overlayTitle');
+      const overlayDesc = document.getElementById('overlayDesc');
+      const overlayBtn = document.getElementById('overlayBtn');
+
+      qrRoom.textContent = ROOM_CODE;
+
+      let room = { code: ROOM_CODE, currentSong: null, queue: [], playback: { isPlaying: false, volume: 85, isMuted: false, playbackRate: 1, quality: CURRENT_QUALITY } };
+      let ytPlayer = null;
+      let ytPlayerReady = false;
+      let ytInitialVideoId = null;
+      let pendingVideoId = null;
+      let loadedUid = null;
+      let lastAppliedVol = null;
+      let lastAppliedMuted = null;
+      let lastAppliedRate = null;
+      let bannerTimer = null;
+      let bufferTimer = null;
+      let errorRetryUid = null;
+      let usedInitialResume = false;
+      let overlayAction = null;
+
+      function qualityToYtCode(q) {
+        if (q === '720p') return 'hd720';
+        if (q === '480p') return 'large';
+        return 'medium'; // 360p ultra-smooth default
+      }
+
+      // Load QR code once
+      fetch('/api/qrcode?text=' + encodeURIComponent(window.location.origin + '/?mode=remote&room=' + ROOM_CODE))
+        .then((r) => r.json())
+        .then((d) => { if (d.dataUrl) qrImg.src = d.dataUrl; })
+        .catch(() => {});
+
+      // Resilient Socket.IO connection
+      const socket = io({
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 4000,
+        timeout: 20000
+      });
+
+      function joinRoom() {
+        socket.emit('room:join', { roomCode: ROOM_CODE, deviceName: 'TV Karaoke', role: 'tv' });
+      }
+
+      socket.on('connect', () => {
+        joinRoom();
+        updateIdleStatus(true);
+      });
+
+      socket.on('disconnect', () => {
+        updateIdleStatus(false);
+      });
+
+      function updateIdleStatus(connected) {
+        const count = (room.devices && room.devices.length) || 1;
+        const qLabel = CURRENT_QUALITY === '360p' ? '360p Siêu mượt' : CURRENT_QUALITY === '480p' ? '480p Mượt' : '720p HD';
+        idleStatus.textContent = connected
+          ? 'Phòng: ' + ROOM_CODE + ' • ' + count + ' thiết bị • ' + qLabel
+          : 'Phòng: ' + ROOM_CODE + ' • Đang tự kết nối lại...';
+      }
+
+      // Keep Render awake continuously while TV is open (every 3 min)
+      setInterval(() => {
+        fetch('/api/ping', { cache: 'no-store', keepalive: true }).catch(() => {});
+      }, 3 * 60 * 1000);
+
+      // Reconnect watchdog
+      setInterval(() => {
+        if (!socket.connected) {
+          try { socket.connect(); } catch {}
+        }
+      }, 15000);
+
+      function showBannerBriefly(nowText, nextText) {
+        bannerNow.textContent = nowText || '';
+        bannerNext.textContent = nextText || 'Trống';
+        songBanner.classList.remove('hidden', 'fade-out');
+        clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => {
+          songBanner.classList.add('fade-out');
+        }, 4000);
+      }
+
+      function showOverlay(title, desc, btnText, onClick) {
+        overlayTitle.textContent = title;
+        overlayDesc.textContent = desc;
+        overlayBtn.textContent = btnText;
+        overlayAction = onClick;
+        overlayMsg.classList.remove('hidden');
+      }
+
+      function hideOverlay() {
+        overlayMsg.classList.add('hidden');
+        overlayAction = null;
+      }
+
+      overlayBtn.addEventListener('click', () => {
+        const fn = overlayAction;
+        hideOverlay();
+        if (fn) fn();
+      });
+
+      function destroyYt() {
+        clearTimeout(bufferTimer);
+        try { if (ytPlayer && ytPlayer.destroy) ytPlayer.destroy(); } catch {}
+        ytPlayer = null;
+        ytPlayerReady = false;
+        ytInitialVideoId = null;
+        lastAppliedVol = null;
+        lastAppliedMuted = null;
+        lastAppliedRate = null;
+        ytWrap.innerHTML = '<div id="ytMount"></div>';
+      }
+
+      function stopLocalVideo() {
+        localVideo.pause();
+        localVideo.removeAttribute('src');
+        localVideo.load();
+        localVideo.classList.add('hidden');
+      }
+
+      function applyAudioSettings(force) {
+        const pb = room.playback || {};
+        const vol = typeof pb.volume === 'number' ? pb.volume : 85;
+        const muted = Boolean(pb.isMuted);
+        const rate = typeof pb.playbackRate === 'number' ? pb.playbackRate : 1;
+
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.setVolume === 'function') {
+          try {
+            if (force || lastAppliedVol !== vol) {
+              ytPlayer.setVolume(vol);
+              lastAppliedVol = vol;
+            }
+            if (force || lastAppliedMuted !== muted) {
+              if (muted) ytPlayer.mute();
+              else ytPlayer.unMute();
+              lastAppliedMuted = muted;
+            }
+            if ((force || lastAppliedRate !== rate) && typeof ytPlayer.setPlaybackRate === 'function') {
+              ytPlayer.setPlaybackRate(rate);
+              lastAppliedRate = rate;
+            }
+          } catch {}
+        }
+
+        localVideo.volume = muted ? 0 : vol / 100;
+        localVideo.muted = muted;
+        localVideo.playbackRate = rate;
+      }
+
+      function loadYouTube(videoId, startSeconds) {
+        stopLocalVideo();
+        ytWrap.classList.remove('hidden');
+        hideOverlay();
+        const qCode = qualityToYtCode(CURRENT_QUALITY);
+        const start = startSeconds || 0;
+
+        if (ytPlayer && ytPlayerReady && typeof ytPlayer.loadVideoById === 'function') {
+          try {
+            pendingVideoId = null;
+            ytPlayer.loadVideoById({ videoId, startSeconds: start, suggestedQuality: qCode });
+            applyAudioSettings(false);
+            return;
+          } catch {
+            destroyYt();
+          }
+        }
+
+        if (ytPlayer && !ytPlayerReady) {
+          pendingVideoId = videoId;
+          return;
+        }
+
+        if (!window.YT || !window.YT.Player) {
+          pendingVideoId = videoId;
+          return;
+        }
+
+        destroyYt();
+        ytInitialVideoId = videoId;
+        pendingVideoId = null;
+
+        ytPlayer = new window.YT.Player('ytMount', {
+          videoId,
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            autoplay: 1,
+            enablejsapi: 1,
+            controls: 0,
+            disablekb: 1,
+            playsinline: 1,
+            rel: 0,
+            modestbranding: 1,
+            iv_load_policy: 3,
+            start: Math.floor(start),
+            vq: qCode
+          },
+          events: {
+            onReady: (ev) => {
+              ytPlayerReady = true;
+              if (pendingVideoId && pendingVideoId !== ytInitialVideoId) {
+                const nextVid = pendingVideoId;
+                pendingVideoId = null;
+                ev.target.loadVideoById({ videoId: nextVid, startSeconds: 0, suggestedQuality: qCode });
+              } else if (room.playback && room.playback.isPlaying) {
+                ev.target.playVideo();
+              }
+              applyAudioSettings(true);
+            },
+            onStateChange: (ev) => {
+              const S = window.YT && window.YT.PlayerState;
+              if (!S) return;
+              if (ev.data === S.PLAYING) {
+                hideOverlay();
+                clearTimeout(bufferTimer);
+              } else if (ev.data === S.BUFFERING) {
+                clearTimeout(bufferTimer);
+                bufferTimer = setTimeout(() => {
+                  if (room.playback && room.playback.isPlaying && ytPlayer && ytPlayer.getPlayerState && ytPlayer.getPlayerState() === S.BUFFERING) {
+                    try {
+                      const p = ytPlayer.getCurrentTime ? ytPlayer.getCurrentTime() : 0;
+                      ytPlayer.seekTo(p + 0.5, true);
+                      ytPlayer.playVideo();
+                    } catch {}
+                  }
+                }, 15000);
+              } else if (ev.data === S.ENDED) {
+                clearTimeout(bufferTimer);
+                if (room.currentSong) {
+                  socket.emit('player:ended', { uid: room.currentSong.uid });
+                }
+              } else {
+                clearTimeout(bufferTimer);
+              }
+            },
+            onError: (ev) => {
+              const code = ev.data;
+              const song = room.currentSong;
+              if (!song) return;
+              if (code === 5 && errorRetryUid !== song.uid) {
+                errorRetryUid = song.uid;
+                destroyYt();
+                setTimeout(() => {
+                  if (room.currentSong && room.currentSong.uid === song.uid) {
+                    loadYouTube(song.videoId, 0);
+                  }
+                }, 800);
+                return;
+              }
+              showOverlay(
+                code === 101 || code === 150 ? 'Video chặn phát nhúng' : 'Không phát được video (Lỗi ' + code + ')',
+                'Hãy chọn bản Karaoke khác trên máy tính bảng Yuho hoặc bấm qua bài.',
+                '⏭️ Qua bài tiếp',
+                () => socket.emit('player:next')
+              );
+            }
+          }
+        });
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        if (pendingVideoId) {
+          const vid = pendingVideoId;
+          pendingVideoId = null;
+          loadYouTube(vid, 0);
+        }
+      };
+
+      function loadCurrentSong(song) {
+        if (!song) {
+          destroyYt();
+          stopLocalVideo();
+          ytWrap.classList.add('hidden');
+          songBanner.classList.add('hidden');
+          idleScreen.classList.remove('hidden');
+          hideOverlay();
+          loadedUid = null;
+          return;
+        }
+
+        idleScreen.classList.add('hidden');
+        loadedUid = song.uid;
+        const nextTitle = room.queue && room.queue.length ? room.queue[0].title : 'Chưa có bài kế tiếp';
+        showBannerBriefly(song.title, nextTitle);
+
+        let startAt = 0;
+        if (!usedInitialResume && RESUME_SEC > 0) {
+          startAt = RESUME_SEC;
+          usedInitialResume = true;
+        }
+
+        if (song.source === 'youtube' && song.videoId) {
+          loadYouTube(song.videoId, startAt);
+        } else if (song.source === 'local' && song.mediaUrl) {
+          destroyYt();
+          ytWrap.classList.add('hidden');
+          localVideo.classList.remove('hidden');
+          localVideo.src = song.mediaUrl;
+          if (startAt > 0) localVideo.currentTime = startAt;
+          applyAudioSettings(true);
+          localVideo.play().catch(() => {
+            showOverlay('Chạm để bật âm thanh', 'Bấm OK để phát nhạc Offline.', '▶️ Phát nhạc', () => localVideo.play());
+          });
+        }
+      }
+
+      localVideo.addEventListener('ended', () => {
+        if (room.currentSong) socket.emit('player:ended', { uid: room.currentSong.uid });
+      });
+
+      function switchQualityIfChanged(targetQ) {
+        if (!targetQ || targetQ === CURRENT_QUALITY) return;
+        let curSec = 0;
+        try {
+          if (ytPlayer && ytPlayerReady && ytPlayer.getCurrentTime) curSec = Math.floor(ytPlayer.getCurrentTime() || 0);
+          else if (!localVideo.classList.contains('hidden')) curSec = Math.floor(localVideo.currentTime || 0);
+        } catch {}
+        window.location.replace('/tv?room=' + encodeURIComponent(ROOM_CODE) + '&q=' + encodeURIComponent(targetQ) + (curSec > 2 ? '&t=' + curSec : ''));
+      }
+
+      socket.on('room:state', (state) => {
+        room = state;
+        updateIdleStatus(socket.connected);
+        if (state.playback && state.playback.quality && state.playback.quality !== CURRENT_QUALITY) {
+          switchQualityIfChanged(state.playback.quality);
+          return;
+        }
+        const song = state.currentSong;
+        if (!song) {
+          if (loadedUid !== null) loadCurrentSong(null);
+        } else if (song.uid !== loadedUid) {
+          loadCurrentSong(song);
+        } else {
+          applyAudioSettings(false);
+        }
+      });
+
+      socket.on('player:command', (cmd) => {
+        if (!cmd) return;
+        const song = room.currentSong;
+        switch (cmd.type) {
+          case 'loadCurrent':
+            if (!song) {
+              if (loadedUid !== null) loadCurrentSong(null);
+            } else if (song.uid !== loadedUid) {
+              loadCurrentSong(song);
+            }
+            break;
+          case 'play':
+            if (song && song.source === 'youtube' && ytPlayer && ytPlayer.playVideo) ytPlayer.playVideo();
+            else if (!localVideo.classList.contains('hidden')) localVideo.play().catch(() => {});
+            break;
+          case 'pause':
+            if (song && song.source === 'youtube' && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
+            else if (!localVideo.classList.contains('hidden')) localVideo.pause();
+            break;
+          case 'replay':
+            if (song && song.source === 'youtube' && ytPlayer && ytPlayer.seekTo) {
+              ytPlayer.seekTo(0, true);
+              ytPlayer.playVideo();
+            } else if (!localVideo.classList.contains('hidden')) {
+              localVideo.currentTime = 0;
+              localVideo.play().catch(() => {});
+            }
+            break;
+          case 'seek':
+            if (song && song.source === 'youtube' && ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(cmd.seconds, true);
+            else if (!localVideo.classList.contains('hidden')) localVideo.currentTime = cmd.seconds;
+            break;
+          case 'volume':
+          case 'mute':
+          case 'rate':
+            applyAudioSettings(false);
+            break;
+          case 'quality':
+            switchQualityIfChanged(cmd.quality);
+            break;
+        }
+      });
+
+      // Lightweight progress broadcast every 4 seconds
+      setInterval(() => {
+        if (!room.currentSong) return;
+        let cur = 0, dur = 0, playing = room.playback ? room.playback.isPlaying : false;
+        if (room.currentSong.source === 'youtube' && ytPlayer && ytPlayerReady && ytPlayer.getCurrentTime) {
+          try {
+            cur = ytPlayer.getCurrentTime() || 0;
+            dur = ytPlayer.getDuration() || 0;
+            const st = ytPlayer.getPlayerState && ytPlayer.getPlayerState();
+            if (st === 1) playing = true;
+            else if (st === 2) playing = false;
+          } catch {}
+        } else if (!localVideo.classList.contains('hidden')) {
+          cur = localVideo.currentTime || 0;
+          dur = isFinite(localVideo.duration) ? localVideo.duration : 0;
+          playing = !localVideo.paused;
+        }
+        if (dur > 0) {
+          socket.emit('player:syncProgress', { currentTime: cur, duration: dur, isPlaying: playing });
+        }
+      }, 4000);
+    })();
+  </script>
+</body>
+</html>

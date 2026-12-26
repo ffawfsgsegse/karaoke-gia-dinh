@@ -738,6 +738,7 @@ function getOrCreateRoom(rawCode) {
         currentTime: 0,
         duration: 0,
         playbackRate: 1,
+        quality: '360p',
         updatedAt: Date.now()
       },
       devices: new Map(), // socketId -> { name, role }
@@ -1024,6 +1025,19 @@ io.on('connection', (socket) => {
     broadcastRoom(room);
   });
 
+  socket.on('player:quality', ({ quality } = {}) => {
+    if (!currentRoomCode) return;
+    const allowed = ['360p', '480p', '720p'];
+    if (!allowed.includes(quality)) return;
+    const room = getOrCreateRoom(currentRoomCode);
+    room.playback.quality = quality;
+    room.playback.updatedAt = Date.now();
+    io.to(`room:${room.code}`).emit('player:command', { type: 'quality', quality });
+    broadcastRoom(room);
+    const label = quality === '360p' ? '360p (Siêu mượt)' : quality === '480p' ? '480p (Mượt)' : '720p (Nét HD)';
+    io.to(`room:${room.code}`).emit('room:toast', { message: `📺 Chất lượng TV: ${label}` });
+  });
+
   socket.on('player:syncProgress', ({ currentTime, duration, isPlaying } = {}) => {
     if (!currentRoomCode) return;
     const room = rooms.get(currentRoomCode);
@@ -1057,10 +1071,23 @@ io.on('connection', (socket) => {
   });
 });
 
-// Short friendly routes for easy typing on TV remotes & tablets
+// Ultra-light dedicated TV endpoint with true viewport-based YouTube resolution cap
 const DEFAULT_FAMILY_ROOM = sanitizeRoomCode(process.env.DEFAULT_ROOM || 'GD88');
-app.get('/tv', (_req, res) => {
-  res.redirect(`/?mode=tv&room=${DEFAULT_FAMILY_ROOM}`);
+const TV_VIEWPORT_WIDTHS = { '360p': '320', '480p': '426', '720p': '640' };
+const tvHtmlTemplate = fs.readFileSync(path.join(PUBLIC_DIR, 'tv.html'), 'utf8');
+
+app.get('/tv', (req, res) => {
+  const roomCode = sanitizeRoomCode(req.query.room || DEFAULT_FAMILY_ROOM);
+  const room = rooms.get(roomCode);
+  const requestedQ = String(req.query.q || room?.playback?.quality || '360p');
+  const quality = TV_VIEWPORT_WIDTHS[requestedQ] ? requestedQ : '360p';
+  const viewportWidth = TV_VIEWPORT_WIDTHS[quality];
+  const html = tvHtmlTemplate
+    .replace(/__TV_VIEWPORT_WIDTH__/g, viewportWidth)
+    .replace(/__TV_ROOM__/g, roomCode)
+    .replace(/__TV_QUALITY__/g, quality);
+  res.set('Cache-Control', 'no-store');
+  res.type('html').send(html);
 });
 app.get(['/yuho', '/remote', '/r', '/m'], (_req, res) => {
   res.redirect(`/?mode=remote&room=${DEFAULT_FAMILY_ROOM}`);
